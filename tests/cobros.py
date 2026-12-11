@@ -10,8 +10,8 @@ with sync_playwright() as p:
     pg.evaluate("fetch('/api/auth/login',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({email:'admin@velora.test',password:'ClaveDePrueba-123'})})"); pg.wait_for_timeout(600)
     pg.goto('about:blank'); pg.goto('http://localhost:8787/#panel'); pg.wait_for_selector('#v-panel h1'); pg.wait_for_timeout(1000)
     # ventas: 19+10+20 = 49 (no cuenta el por confirmar de 100 ni el cancelado de 50)
-    ok('$49.00' in kpi(pg,'Vendido este mes'),'Vendido = solo confirmados + entregados ($49), sin el por confirmar ni el cancelado: '+kpi(pg,'Vendido este mes').replace('\n',' '))
-    ok('$0.00' in kpi(pg,'Cobrado') and 'Por cobrar: $49.00' in kpi(pg,'Cobrado'),'Cobrado $0 y por cobrar $49 cuadran')
+    ok('$49.00' in kpi(pg,'Vendido'),'Vendido = solo confirmados + entregados ($49), sin el por confirmar ni el cancelado: '+kpi(pg,'Vendido').replace('\n',' '))
+    ok('$0.00' in kpi(pg,'Cobrado') and 'Falta cobrar $49.00' in kpi(pg,'Cobrado'),'Cobrado $0 y por cobrar $49 cuadran')
     # entregar V-0003 -> pregunta por el pago
     pg.click('#bell'); pg.wait_for_timeout(300); pg.click('#alClose')
     pg.evaluate("document.querySelector('[data-view=pedidos]').click()"); pg.wait_for_timeout(400)
@@ -21,7 +21,7 @@ with sync_playwright() as p:
     pg.screenshot(path='/tmp/pay_modal.png')
     pg.click('#payActs [data-paid="1"]'); pg.wait_for_timeout(2500)
     pg.evaluate("document.querySelector('[data-view=panel]').click()"); pg.wait_for_timeout(400)
-    ok('$20.00' in kpi(pg,'Cobrado') and 'Por cobrar: $29.00' in kpi(pg,'Cobrado'),'tras "Entregado y cobrado": cobrado $20, por cobrar $29')
+    ok('$20.00' in kpi(pg,'Cobrado') and 'Falta cobrar $29.00' in kpi(pg,'Cobrado'),'tras "Entregado y cobrado": cobrado $20, por cobrar $29')
     # marcar cobrado V-0001 desde la tarjeta
     pg.evaluate("document.querySelector('[data-view=pedidos]').click()"); pg.wait_for_timeout(300); pg.click('[data-ot=entregado]'); pg.wait_for_timeout(300)
     btn=pg.locator('#ord-V-0001 .paychip'); ok(btn.inner_text().strip()=='Marcar como cobrado','botón claro en la tarjeta: "Marcar como cobrado"')
@@ -29,7 +29,7 @@ with sync_playwright() as p:
     ok('Cobrado' in pg.locator('#ord-V-0001 .paychip').inner_text(),'al tocarlo queda "✓ Cobrado"')
     pg.screenshot(path='/tmp/pay_cards.png')
     pg.evaluate("document.querySelector('[data-view=panel]').click()"); pg.wait_for_timeout(400)
-    ok('$39.00' in kpi(pg,'Cobrado') and 'Por cobrar: $10.00' in kpi(pg,'Cobrado'),'cobrado $39 + por cobrar $10 = vendido $49')
+    ok('$39.00' in kpi(pg,'Cobrado') and 'Falta cobrar $10.00' in kpi(pg,'Cobrado'),'cobrado $39 + por cobrar $10 = vendido $49')
     # guardado en la base
     st=pg.evaluate("fetch('/api/admin/state').then(r=>r.json()).then(j=>j.orders.map(o=>o.id+':'+o.status+':'+o.paid).sort().join(' '))")
     ok('V-0001:entregado:true' in st.lower() and 'V-0003:entregado:true' in st.lower() and 'V-0002:entregado:false' in st.lower(),'quedó guardado en la base: '+st)
