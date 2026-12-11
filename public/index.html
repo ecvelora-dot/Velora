@@ -948,16 +948,26 @@ function renderCart(){
   foot.innerHTML='<div class="total"><span>Total</span><b>'+money(cartTotal())+'</b></div><a class="btn btn-primary" id="sendWA" href="#" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><p class="help" style="text-align:center;margin-top:10px">Se abre WhatsApp con tu pedido listo. El costo de envío y la forma de pago te los confirmamos por ahí. Usamos tu nombre y dirección solo para este pedido.</p>';
   syncWA();
 }
-function buildMsg(oid){
-  var ids=Object.keys(cart).filter(function(k){return cart[k]>0&&byId(k);});
-  var l=['Hola Velora, quiero hacer el pedido '+(oid||'nuevo')+':',''];
-  ids.forEach(function(id){var p=byId(id);l.push('- '+cart[id]+' x '+p.name+' ('+p.code+') = '+money(p.price*cart[id]));});
-  l.push('','Total: '+money(cartTotal()),'Nombre: '+(form.name||'-'),'Entrega: '+(form.delivery==='envio'?'Envío a '+(form.address||'-'):'Retiro'));
-  if(form.note)l.push('Nota: '+form.note);
-  if(form.gift){l.push('','*Es para regalo*');if(form.giftMsg.trim())l.push('Mensaje para la tarjeta: "'+form.giftMsg.trim()+'"');}
+var CAT_EMOJI={'anillos-mujer':'💍','anillos-hombre':'💍',cinturones:'⭐',gafas:'🕶️',navidad:'🎄',juguetes:'🧸',Aretes:'✨',Collares:'📿',Pulseras:'✨',Dijes:'✨'};
+function buildMsg(oid,order){
+  // con pedido confirmado se usan los datos del servidor (precio y total oficiales); si no, el carrito actual
+  var items=order&&order.items?order.items:Object.keys(cart).filter(function(k){return cart[k]>0&&byId(k);}).map(function(k){var p=byId(k);return {name:p.name,code:p.code,cat:p.cat,qty:cart[k],price:p.price,line:Math.round(cart[k]*p.price*100)/100};});
+  var total=order&&typeof order.total==='number'?order.total:Math.round(items.reduce(function(t,i){return t+i.line;},0)*100)/100;
+  var units=items.reduce(function(t,i){return t+i.qty;},0);
+  var l=['✨ *¡Hola Velora!* Quiero hacer mi pedido 🛍️','🧾 *Pedido '+(oid||'nuevo')+'*',''];
+  items.forEach(function(i){
+    l.push((CAT_EMOJI[i.cat]||'🔸')+' *'+i.name+'*'+(i.code?' ('+i.code+')':''));
+    l.push('     '+i.qty+' × '+money(i.price)+' = *'+money(i.line)+'*');
+  });
+  l.push('━━━━━━━━━━━━','💰 *Total: '+money(total)+'*  ('+units+(units===1?' producto':' productos')+')','');
+  l.push('👤 *Nombre:* '+(form.name||'-'));
+  l.push(form.delivery==='envio'?'🚚 *Entrega:* Envío a '+(form.address||'-'):'🏬 *Entrega:* Retiro en tienda');
+  if(form.note)l.push('📝 *Nota:* '+form.note);
+  if(form.gift){l.push('','🎁 *Es para regalo*');if(form.giftMsg.trim())l.push('💌 *Tarjeta:* "'+form.giftMsg.trim()+'"');}
+  l.push('','¡Gracias! 💛');
   return l.join('\n');
 }
-function waUrl(oid){return 'https://wa.me/'+settings.wa+'?text='+encodeURIComponent(buildMsg(oid));}
+function waUrl(oid,order){return 'https://wa.me/'+settings.wa+'?text='+encodeURIComponent(buildMsg(oid,order));}
 function syncWA(){var a=$('#sendWA');if(a)a.href=waUrl();}
 
 /* ---------- admin ---------- */
@@ -1155,7 +1165,7 @@ document.addEventListener('click',function(e){
     api('/api/orders',{name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.gift?form.giftMsg.trim():'',items:items}).then(function(r){
       delete t.dataset.busy;
       if(!r||!r.ok){if(win)win.close();if(r&&r._status===401){pendingCheckout=true;closeCart();openAuth('checkout');return;}toast((r&&r.error)||'No se pudo enviar el pedido');loadCatalog().then(function(){renderGrid();renderCart();});return;}
-      var oid=r.order.id,url=waUrl(oid);
+      var oid=r.order.id,url=waUrl(oid,r.order);
       var o={id:oid,paid:false,ts:r.order.ts,name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.giftMsg.trim(),status:'nuevo',total:r.order.total,
         items:ids.map(function(k){var p=byId(k);return {id:k,name:p.name,qty:cart[k],price:p.price};})};
       if(win)win.location.href=url;else location.href=url;

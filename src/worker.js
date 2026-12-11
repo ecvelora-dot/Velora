@@ -262,7 +262,7 @@ async function createOrder(req, env, user) {
 
   const ids = [...want.keys()];
   const { results: prods } = await env.DB.prepare(
-    `SELECT id,name,price,stock FROM products WHERE pub = 1 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+    `SELECT id,code,cat,name,price,stock FROM products WHERE pub = 1 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
   if (prods.length !== ids.length) return fail(409, 'Algún producto ya no está disponible. Actualiza la página.');
   for (const p of prods) if (p.stock < want.get(p.id))
     return fail(409, `No hay suficiente stock de «${p.name}» (quedan ${p.stock}).`);
@@ -302,7 +302,11 @@ async function createOrder(req, env, user) {
   }
   await noteAttempt(env, 'o:' + ip);
   const oid = res[res.length - 1].results[0].id;
-  return json({ ok: true, order: { id: oid, total, ts } });
+  // se devuelve exactamente lo que quedó guardado: el mensaje de WhatsApp usa estos números, no los del navegador
+  const byIdP = Object.fromEntries(prods.map((p) => [p.id, p]));
+  const items = list.map(([id, qty, name, price]) => ({ id, name, qty, price, code: byIdP[id].code || '', cat: byIdP[id].cat || '',
+    line: Math.round(qty * price * 100) / 100 }));
+  return json({ ok: true, order: { id: oid, total, ts, items } });
 }
 
 /* ---------- administración ---------- */
@@ -342,7 +346,7 @@ async function adminSync(req, env) {
   const stmts = [];
   for (const p of Array.isArray(b.products) ? b.products.slice(0, 200) : []) {
     const id = clean(p.id, 40);
-    const price = +p.price, stock = Math.floor(+p.stock);
+    const price = Math.round(+p.price * 100) / 100, stock = Math.floor(+p.stock); // precios siempre con 2 decimales
     const keepImg = typeof p.img === 'string' && p.img.startsWith('/api/img/'); // foto ya guardada: no se toca
     const img = typeof p.img === 'string' && p.img.length <= 400000 &&
       (p.img === '' || p.img.startsWith('/img/') || p.img.startsWith('data:image/')) ? p.img : '';
