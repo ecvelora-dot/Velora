@@ -1,0 +1,346 @@
+// Velora: API en Cloudflare Workers + D1. Los archivos estáticos salen de ./public.
+const SESSION_DAYS = 14;
+const COOKIE = 'velora_session';
+const PBKDF2_ITER = 100000; // máximo permitido por Workers
+const enc = new TextEncoder();
+
+const json = (data, status = 200, headers = {}) =>
+  new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+  });
+const fail = (status, error) => json({ ok: false, error }, status);
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+const sha256 = async (s) => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
+const rand = (n = 32) => hex(crypto.getRandomValues(new Uint8Array(n)).buffer);
+
+async function hashPass(pass, salt) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(pass), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(salt), iterations: PBKDF2_ITER }, key, 256);
+  return hex(bits);
+}
+function safeEq(a, b) {
+  if (a.length !== b.length) return false;
+  let r = 0;
+  for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return r === 0;
+}
+
+const emailOk = (e) => typeof e === 'string' && e.length <= 120 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e);
+const clean = (s, max = 200) => String(s ?? '').trim().slice(0, max);
+
+function getCookie(req, name) {
+  const m = (req.headers.get('cookie') || '').match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
+  return m ? m[1] : null;
+}
+const cookieHeader = (value, maxAge) =>
+  `${COOKIE}=${value}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${maxAge}`;
+
+async function currentUser(req, env) {
+  const tok = getCookie(req, COOKIE);
+  if (!tok) return null;
+  const th = await sha256(tok);
+  return env.DB.prepare(
+    `SELECT u.id, u.email, u.name, u.role FROM sessions s JOIN users u ON u.id = s.user_id
+     WHERE s.token_hash = ? AND s.expires_at > ?`).bind(th, Date.now()).first();
+}
+
+async function startSession(env, user) {
+  const tok = rand(32);
+  const exp = Date.now() + SESSION_DAYS * 864e5;
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(Date.now()),
+    env.DB.prepare('INSERT INTO sessions(token_hash,user_id,expires_at) VALUES(?,?,?)').bind(await sha256(tok), user.id, exp),
+  ]);
+  return cookieHeader(tok, SESSION_DAYS * 86400);
+}
+
+async function tooManyAttempts(env, key) {
+  const r = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?')
+    .bind(key, Date.now() - 15 * 60e3).first();
+  return r.c >= 5;
+}
+const noteAttempt = (env, key) =>
+  env.DB.prepare('INSERT INTO login_attempts(k,ts) VALUES(?,?)').bind(key, Date.now()).run();
+const clearAttempts = (env, key) => env.DB.prepare('DELETE FROM login_attempts WHERE k = ?').bind(key).run();
+
+const publicUser = (u) => (u ? { id: u.id, email: u.email, name: u.name, role: u.role } : null);
+
+/* ---------- auth ---------- */
+async function login(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const email = clean(b.email, 120).toLowerCase();
+  const pass = String(b.password || '');
+  if (!emailOk(email) || !pass) return fail(400, 'Escribe tu correo y contraseña.');
+  const ip = req.headers.get('cf-connecting-ip') || '-';
+  const keys = ['e:' + email, 'i:' + ip];
+  for (const k of keys) if (await tooManyAttempts(env, k)) return fail(429, 'Demasiados intentos. Espera 15 minutos.');
+
+  let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+
+  // Primer administrador: se crea al entrar con las credenciales guardadas como secretos.
+  if (!user && env.ADMIN_EMAIL && env.ADMIN_PASSWORD && email === env.ADMIN_EMAIL.toLowerCase()
+      && safeEq(pass, env.ADMIN_PASSWORD)) {
+    const salt = rand(16);
+    const hash = await hashPass(pass, salt);
+    const r = await env.DB.prepare(
+      "INSERT INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'admin', ?,?,?)")
+      .bind(email, 'Administración', hash, salt, Date.now()).run();
+    user = { id: r.meta.last_row_id, email, name: 'Administración', role: 'admin', pass_hash: hash, pass_salt: salt };
+  }
+
+  let ok = false;
+  if (user && user.pass_hash) ok = safeEq(await hashPass(pass, user.pass_salt), user.pass_hash);
+  else await hashPass(pass, 'relleno'); // tiempo parecido si el usuario no existe
+  if (!ok) {
+    await Promise.all(keys.map((k) => noteAttempt(env, k)));
+    return fail(401, 'Correo o contraseña incorrectos.');
+  }
+  await Promise.all(keys.map((k) => clearAttempts(env, k)));
+  const cookie = await startSession(env, user);
+  return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': cookie });
+}
+
+async function register(req, env) {
+  const b = await req.json().catch(() => ({}));
+  const email = clean(b.email, 120).toLowerCase();
+  const name = clean(b.name, 80);
+  const pass = String(b.password || '');
+  if (!name) return fail(400, 'Escribe tu nombre.');
+  if (!emailOk(email)) return fail(400, 'Correo no válido.');
+  if (pass.length < 8 || pass.length > 100) return fail(400, 'La contraseña debe tener al menos 8 caracteres.');
+  if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.toLowerCase()) return fail(409, 'Ese correo no está disponible.');
+  const exists = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
+  if (exists) return fail(409, 'Ya existe una cuenta con ese correo.');
+  const salt = rand(16);
+  const hash = await hashPass(pass, salt);
+  const r = await env.DB.prepare(
+    "INSERT INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'cliente', ?,?,?)")
+    .bind(email, name, hash, salt, Date.now()).run();
+  const user = { id: r.meta.last_row_id, email, name, role: 'cliente' };
+  return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': await startSession(env, user) });
+}
+
+async function googleLogin(req, env) {
+  if (!env.GOOGLE_CLIENT_ID) return fail(400, 'El acceso con Google no está configurado.');
+  const b = await req.json().catch(() => ({}));
+  const cred = String(b.credential || '');
+  if (!cred) return fail(400, 'Falta la credencial de Google.');
+  const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred));
+  if (!r.ok) return fail(401, 'Google no validó el acceso.');
+  const t = await r.json();
+  if (t.aud !== env.GOOGLE_CLIENT_ID || !(t.email_verified === 'true' || t.email_verified === true) || !t.sub)
+    return fail(401, 'Google no validó el acceso.');
+  const email = clean(t.email, 120).toLowerCase();
+  let user = await env.DB.prepare('SELECT * FROM users WHERE google_sub = ?').bind(t.sub).first();
+  if (!user) {
+    const byMail = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
+    if (byMail) {
+      // Un administrador nunca entra con Google: solo con su contraseña.
+      if (byMail.role === 'admin') return fail(403, 'Esta cuenta entra con contraseña.');
+      await env.DB.prepare('UPDATE users SET google_sub = ? WHERE id = ?').bind(t.sub, byMail.id).run();
+      user = byMail;
+    } else {
+      if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.toLowerCase()) return fail(403, 'Esta cuenta entra con contraseña.');
+      const ins = await env.DB.prepare(
+        "INSERT INTO users(email,name,role,google_sub,created_at) VALUES(?,?, 'cliente', ?,?)")
+        .bind(email, clean(t.name || email.split('@')[0], 80), t.sub, Date.now()).run();
+      user = { id: ins.meta.last_row_id, email, name: clean(t.name || email, 80), role: 'cliente' };
+    }
+  }
+  if (user.role === 'admin') return fail(403, 'Esta cuenta entra con contraseña.');
+  return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': await startSession(env, user) });
+}
+
+async function logout(req, env) {
+  const tok = getCookie(req, COOKIE);
+  if (tok) await env.DB.prepare('DELETE FROM sessions WHERE token_hash = ?').bind(await sha256(tok)).run();
+  return json({ ok: true }, 200, { 'set-cookie': cookieHeader('', 0) });
+}
+
+/* ---------- tienda ---------- */
+const rowToProduct = (r) => ({
+  id: r.id, code: r.code, name: r.name, cat: r.cat, price: r.price, stock: r.stock,
+  pub: !!r.pub, img: r.img || '', desc: r.descr || '',
+});
+
+async function readSettings(env) {
+  const { results } = await env.DB.prepare('SELECT k,v FROM settings').all();
+  const s = {};
+  for (const r of results) { try { s[r.k] = JSON.parse(r.v); } catch { s[r.k] = r.v; } }
+  return s;
+}
+
+async function catalog(env) {
+  const [{ results }, settings] = await Promise.all([
+    env.DB.prepare('SELECT * FROM products WHERE pub = 1 ORDER BY rowid').all(),
+    readSettings(env),
+  ]);
+  // al público solo se le muestra lo necesario
+  const pub = {};
+  for (const k of ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low']) if (k in settings) pub[k] = settings[k];
+  return json({ ok: true, products: results.map(rowToProduct), settings: pub, googleClientId: env.GOOGLE_CLIENT_ID || '' });
+}
+
+async function createOrder(req, env, user) {
+  const b = await req.json().catch(() => ({}));
+  const name = clean(b.name, 80);
+  const delivery = b.delivery === 'envio' ? 'envio' : 'retiro';
+  const address = delivery === 'envio' ? clean(b.address, 200) : '';
+  const note = clean(b.note, 300);
+  if (!name) return fail(400, 'Escribe tu nombre.');
+  if (delivery === 'envio' && !address) return fail(400, 'Escribe a dónde enviamos.');
+  const want = new Map();
+  for (const it of Array.isArray(b.items) ? b.items.slice(0, 60) : []) {
+    const qty = Math.floor(+it.qty);
+    if (it && typeof it.id === 'string' && qty > 0 && qty <= 99) want.set(it.id, (want.get(it.id) || 0) + qty);
+  }
+  if (!want.size) return fail(400, 'El carrito está vacío.');
+
+  const ids = [...want.keys()];
+  const { results: prods } = await env.DB.prepare(
+    `SELECT * FROM products WHERE pub = 1 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+  if (prods.length !== ids.length) return fail(409, 'Algún producto ya no está disponible. Actualiza la página.');
+  for (const p of prods) if (p.stock < want.get(p.id))
+    return fail(409, `No hay suficiente stock de «${p.name}» (quedan ${p.stock}).`);
+
+  const total = Math.round(prods.reduce((s, p) => s + p.price * want.get(p.id), 0) * 100) / 100;
+  const last = await env.DB.prepare("SELECT id FROM orders ORDER BY CAST(substr(id,3) AS INTEGER) DESC LIMIT 1").first();
+  const n = (last ? parseInt(last.id.slice(2), 10) : 0) + 1;
+  const oid = 'V-' + String(n).padStart(4, '0');
+  const ts = Date.now();
+
+  const stmts = [];
+  // el UPDATE condicional evita vender de más si dos personas compran a la vez
+  for (const p of prods) {
+    stmts.push(env.DB.prepare('UPDATE products SET stock = stock - ?1, updated_at = ?3 WHERE id = ?2 AND stock >= ?1')
+      .bind(want.get(p.id), p.id, ts));
+  }
+  stmts.push(env.DB.prepare(
+    'INSERT INTO orders(id,user_id,ts,name,delivery,address,note,status,paid,total) VALUES(?,?,?,?,?,?,?,\'nuevo\',0,?)')
+    .bind(oid, user ? user.id : null, ts, name, delivery, address, note, total));
+  for (const p of prods) {
+    stmts.push(env.DB.prepare('INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(?,?,?,?,?)')
+      .bind(oid, p.id, p.name, want.get(p.id), p.price));
+    stmts.push(env.DB.prepare('INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,?)')
+      .bind(ts, p.name, -want.get(p.id), 'Pedido ' + oid));
+  }
+  let res;
+  try { res = await env.DB.batch(stmts); } catch (e) { return fail(409, 'No se pudo registrar el pedido. Intenta de nuevo.'); }
+  // si algún UPDATE no cambió filas, otro cliente compró antes: deshacer
+  const stockRes = res.slice(0, prods.length);
+  if (stockRes.some((r) => r.meta.changes !== 1)) {
+    const undo = [env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(oid),
+      env.DB.prepare('DELETE FROM moves WHERE why = ?').bind('Pedido ' + oid)];
+    prods.forEach((p, i) => { if (stockRes[i].meta.changes === 1)
+      undo.push(env.DB.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').bind(want.get(p.id), p.id)); });
+    await env.DB.batch(undo);
+    return fail(409, 'Alguien compró antes que tú y ya no alcanza el stock. Actualiza la página.');
+  }
+  return json({ ok: true, order: { id: oid, total, ts } });
+}
+
+/* ---------- administración ---------- */
+async function adminState(env) {
+  const [prods, ords, items, mv, settings] = await Promise.all([
+    env.DB.prepare('SELECT * FROM products ORDER BY rowid DESC').all(),
+    env.DB.prepare('SELECT * FROM orders ORDER BY ts DESC LIMIT 500').all(),
+    env.DB.prepare('SELECT * FROM order_items WHERE order_id IN (SELECT id FROM orders ORDER BY ts DESC LIMIT 500)').all(),
+    env.DB.prepare('SELECT ts,name,d,why FROM moves ORDER BY id DESC LIMIT 150').all(),
+    readSettings(env),
+  ]);
+  const byOrder = {};
+  for (const it of items.results) (byOrder[it.order_id] ||= []).push({ id: it.product_id, name: it.name, qty: it.qty, price: it.price });
+  return json({
+    ok: true,
+    products: prods.results.map(rowToProduct),
+    orders: ords.results.map((o) => ({
+      id: o.id, ts: o.ts, name: o.name, delivery: o.delivery, address: o.address, note: o.note,
+      status: o.status, paid: !!o.paid, total: o.total, items: byOrder[o.id] || [],
+    })),
+    moves: mv.results,
+    settings,
+  });
+}
+
+const CATS = ['anillos-mujer', 'anillos-hombre', 'cinturones', 'gafas', 'navidad', 'juguetes',
+  'Aretes', 'Collares', 'Pulseras', 'Dijes', 'Diademas', 'Vinchas', 'Moños y tocados', 'Fashion'];
+const SETTING_KEYS = ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low'];
+
+async function adminSync(req, env) {
+  const b = await req.json().catch(() => null);
+  if (!b) return fail(400, 'Datos no válidos.');
+  const now = Date.now();
+  const stmts = [];
+  for (const p of Array.isArray(b.products) ? b.products.slice(0, 200) : []) {
+    const id = clean(p.id, 40);
+    const price = +p.price, stock = Math.floor(+p.stock);
+    const img = typeof p.img === 'string' && p.img.length <= 400000 &&
+      (p.img === '' || p.img.startsWith('/img/') || p.img.startsWith('data:image/')) ? p.img : '';
+    if (!id || !clean(p.name) || !(price >= 0) || !(stock >= 0)) return fail(400, 'Producto no válido: ' + id);
+    stmts.push(env.DB.prepare(
+      `INSERT INTO products(id,code,name,cat,price,stock,pub,img,descr,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)
+       ON CONFLICT(id) DO UPDATE SET code=excluded.code,name=excluded.name,cat=excluded.cat,price=excluded.price,
+       stock=excluded.stock,pub=excluded.pub,img=excluded.img,descr=excluded.descr,updated_at=excluded.updated_at`)
+      .bind(id, clean(p.code, 30), clean(p.name, 120), clean(p.cat, 40) || CATS[0], price, stock,
+        p.pub && img ? 1 : 0, img, clean(p.desc, 400), now));
+  }
+  for (const id of Array.isArray(b.deleted) ? b.deleted.slice(0, 200) : [])
+    stmts.push(env.DB.prepare('DELETE FROM products WHERE id = ?').bind(clean(id, 40)));
+  for (const o of Array.isArray(b.orders) ? b.orders.slice(0, 200) : []) {
+    if (!['nuevo', 'confirmado', 'entregado', 'cancelado'].includes(o.status)) return fail(400, 'Estado no válido.');
+    stmts.push(env.DB.prepare('UPDATE orders SET status = ?, paid = ? WHERE id = ?').bind(o.status, o.paid ? 1 : 0, clean(o.id, 20)));
+  }
+  if (b.settings && typeof b.settings === 'object')
+    for (const k of SETTING_KEYS) if (k in b.settings)
+      stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v')
+        .bind(k, JSON.stringify(b.settings[k])));
+  for (const m of Array.isArray(b.moves) ? b.moves.slice(0, 100) : [])
+    stmts.push(env.DB.prepare('INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,?)')
+      .bind(Math.floor(+m.ts) || now, clean(m.name, 120), Math.floor(+m.d) || 0, clean(m.why, 80)));
+  if (stmts.length) await env.DB.batch(stmts);
+  return json({ ok: true });
+}
+
+/* ---------- enrutador ---------- */
+export default {
+  async fetch(req, env) {
+    const url = new URL(req.url);
+    const path = url.pathname;
+    if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (!env.DB) return fail(500, 'Falta enlazar la base de datos D1 (binding DB).');
+    try {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        const origin = req.headers.get('origin');
+        if (origin && new URL(origin).host !== url.host) return fail(403, 'Origen no permitido.');
+        if (!(req.headers.get('content-type') || '').includes('application/json')) return fail(415, 'Se esperaba JSON.');
+      }
+      if (path === '/api/catalog' && req.method === 'GET') return await catalog(env);
+      if (path === '/api/me' && req.method === 'GET') return json({ ok: true, user: publicUser(await currentUser(req, env)) });
+      if (path === '/api/auth/login' && req.method === 'POST') return await login(req, env);
+      if (path === '/api/auth/register' && req.method === 'POST') return await register(req, env);
+      if (path === '/api/auth/google' && req.method === 'POST') return await googleLogin(req, env);
+      if (path === '/api/auth/logout' && req.method === 'POST') return await logout(req, env);
+      if (path === '/api/orders' && req.method === 'POST') return await createOrder(req, env, await currentUser(req, env));
+      if (path === '/api/my-orders' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        if (!u) return fail(401, 'Inicia sesión.');
+        const { results } = await env.DB.prepare('SELECT id,ts,status,total FROM orders WHERE user_id = ? ORDER BY ts DESC LIMIT 50').bind(u.id).all();
+        return json({ ok: true, orders: results });
+      }
+      if (path.startsWith('/api/admin/')) {
+        const u = await currentUser(req, env);
+        if (!u) return fail(401, 'Inicia sesión.');
+        if (u.role !== 'admin') return fail(403, 'Solo para administración.');
+        if (path === '/api/admin/state' && req.method === 'GET') return await adminState(env);
+        if (path === '/api/admin/sync' && req.method === 'POST') return await adminSync(req, env);
+      }
+      return fail(404, 'No encontrado.');
+    } catch (e) {
+      console.error(e);
+      return fail(500, 'Error del servidor.');
+    }
+  },
+};
