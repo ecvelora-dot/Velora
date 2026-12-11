@@ -13,7 +13,7 @@ npx wrangler login
 ```
 Se abre el navegador: inicia sesión con la cuenta del cliente.
 
-## 3. Crear la base de datos
+## 3. Crear la base de datos (ya creada: velora-db, id puesto en wrangler.jsonc)
 ```bash
 npx wrangler d1 create velora-db
 ```
