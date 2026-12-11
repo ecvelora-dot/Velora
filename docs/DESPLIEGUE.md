@@ -1,23 +1,8 @@
 # Despliegue en GitHub
 
-## 1. Preparar la cuenta de administración
+## 1. Revisar antes de subir
 
-El archivo trae una cuenta provisional. Cámbiala antes de subir el código.
-
-Requiere [Node.js](https://nodejs.org) (versión 18 o superior).
-
-```bash
-cd Velora
-node tools/generar-hash.js tucorreo@dominio.com "TuContraseñaSegura" --aplicar
-```
-
-- La contraseña debe tener al menos 10 caracteres.
-- El comando actualiza `index.html`. No guarda la contraseña en ningún archivo, solo su hash.
-- Anota la contraseña en tu gestor de contraseñas. Si la pierdes, vuelve a ejecutar el comando.
-
-## 2. (Opcional) Activar Google
-
-Sigue [CONFIGURACION.md](CONFIGURACION.md#ingreso-con-google). Puedes hacerlo después de publicar, porque necesitas la dirección final del sitio.
+Esta versión es una demostración sin inicio de sesión: la vista de Administración queda abierta para cualquiera que tenga el enlace. No la publiques con datos reales ni la compartas como tienda en producción. Para una versión con cuentas separadas, usa la etiqueta `con-login` o conecta una base de datos (ver [LIMITACIONES.md](LIMITACIONES.md)).
 
 ## 3. Crear el repositorio en GitHub
 
@@ -91,5 +76,3 @@ git push
 | El sitio da error 404 | Pages no está activado (paso 5) o aún está publicando. En la opción B, revisa la pestaña Actions. |
 | El flujo falla con "Pages not enabled" | Elige **GitHub Actions** como Source en Settings > Pages y vuelve a ejecutar el flujo. |
 | No puedo activar Pages en un repo privado | Requiere plan de pago. Usa un repo público o Cloudflare Pages. |
-| El botón de Google no aparece | Falta el ID de cliente o el dominio no está autorizado. Ver CONFIGURACION.md. |
-| No puedo entrar como administrador | Revisa que el correo y la contraseña sean los del último `generar-hash`. Tras 5 intentos fallidos se bloquea 30 segundos. |

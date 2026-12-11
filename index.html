@@ -51,28 +51,12 @@ html{scrollbar-color:#C9A66B transparent}
 
 /* barra de demo */
 .demobar{font-size:14px;border-bottom:1px solid var(--line)}
-.demobar .wrap{display:flex;align-items:center;justify-content:flex-end;gap:12px;min-height:60px}
+.demobar .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:60px}
 .demobar span{color:var(--soft)}
 .demobar .rt{display:flex;align-items:center;gap:8px}
 .demobar .hidebar{border:0;background:none;color:var(--soft);min-height:44px;padding:10px;font-size:14px;text-decoration:underline}
 .demobar .hidebar:hover{color:var(--ink)}
 body.nobar .demobar{display:none}
-.demobar .who{color:var(--soft);font-size:14px}
-.sheet.login{--soft:#6B4A2E;background:#E9C7A6;border-color:rgba(122,83,32,.35)}
-.login .field{background:#F8E6D3;border-color:rgba(122,83,32,.3)}
-.login .seg{border-color:rgba(74,47,26,.35)}
-.login .seg button[aria-pressed="true"]{background:var(--primary);color:var(--primary-ink)}
-.login .btn-ghost{border-color:#7A5320}
-.login .seg{width:100%;margin-bottom:18px}.login .seg button{flex:1}
-.login .form{margin-top:0}
-.login .alt{margin-top:16px;text-align:center;font-size:14px;color:var(--soft)}
-.login .alt button{border:0;background:none;text-decoration:underline;color:var(--ink);padding:10px 6px;min-height:44px;font-size:14px}
-.login .lnote{font-size:14px;color:var(--soft);margin:-6px 0 4px}
-.login .err{display:block}
-.login .gsec{display:grid;gap:14px;margin-bottom:18px;justify-items:center}
-.login .gsec .or{display:flex;align-items:center;gap:12px;width:100%;color:var(--soft);font-size:14px}
-.login .gsec .or::before,.login .gsec .or::after{content:"";flex:1;height:1px;background:var(--line)}
-#gWrap{min-height:44px;display:flex;justify-content:center;width:100%}
 body{--bar:60px}body.nobar{--bar:0px}
 .seg{display:flex;border:1px solid var(--line);border-radius:var(--r-pill);padding:3px}
 .seg button{border:0;background:transparent;color:var(--ink);padding:10px 18px;min-height:44px;border-radius:var(--r-pill);font-size:14px;font-weight:500;transition:background .25s var(--ease)}
@@ -452,7 +436,8 @@ td .pn small{color:var(--soft)}
   .tagline{font-size:28px;margin:10px 0 12px}
   .hero .sub{font-size:16px;margin-bottom:26px}
   .hero .cta .btn{flex:1 1 100%}
-  .demobar .wrap{justify-content:flex-end}
+  .demobar span{display:none}
+  .demobar .wrap{justify-content:space-between}
   .sec-title{gap:0}
   .sec-title::before,.sec-title::after{display:none}
   .sec-title.script{font-size:48px}
@@ -521,7 +506,14 @@ td .low{margin-left:6px}
 </svg>
 
 <div class="demobar dk"><div class="wrap">
-  <div class="rt" id="sess"></div>
+  <span>Demostración con datos de ejemplo</span>
+  <div class="rt">
+    <div class="seg" role="group" aria-label="Cambiar vista">
+      <button id="segShop" aria-pressed="true">Tienda</button>
+      <button id="segAdmin" aria-pressed="false">Administración</button>
+    </div>
+    <button class="hidebar" id="hideBar">Ocultar</button>
+  </div>
 </div></div>
 
 <!-- ============ TIENDA ============ -->
@@ -642,6 +634,7 @@ td .low{margin-left:6px}
       <h4>Contacto</h4>
       <ul id="footContact"></ul>
     </div>
+    <div class="fine"><button id="toAdmin">Acceso administración</button></div>
   </div></footer>
 </div>
 
@@ -650,14 +643,14 @@ td .low{margin-left:6px}
 <div id="admin" class="hidden">
   <div class="admin">
     <aside class="side">
-      <a class="logo" href="#panel" id="adminLogo">Velora</a>
+      <a class="logo" href="#tienda" id="adminLogo">Velora</a>
       <small>Panel de administración</small>
       <button class="nav" data-view="panel" aria-current="page">Hoy</button>
       <button class="nav" data-view="pedidos">Pedidos <span class="low" id="newOrders" style="margin-left:6px">0</span></button>
       <button class="nav" data-view="inventario">Inventario</button>
       <button class="nav" data-view="ajustes">Mi tienda</button>
       <div class="grow"></div>
-      <button class="nav" id="backShop">Cerrar sesión</button>
+      <button class="nav" id="backShop">Ver tienda</button>
     </aside>
     <main class="main">
       <div id="v-panel"></div>
@@ -727,35 +720,6 @@ td .low{margin-left:6px}
       <button type="button" class="btn btn-ghost" id="mCancel">Cancelar</button>
       <div class="r"><button type="button" class="btn btn-ghost" id="mSaveNew">Guardar y agregar otro</button><button type="submit" class="btn btn-primary" id="mSave">Guardar producto</button></div>
     </div>
-  </form>
-</div>
-
-<div class="modal" id="loginModal" role="dialog" aria-modal="true" aria-labelledby="lTitle">
-  <form class="sheet login" id="lform" novalidate style="width:min(440px,100%)">
-    <h2 id="lTitle">Iniciar sesión</h2>
-    <div class="seg" role="group" aria-label="Tipo de cuenta">
-      <button type="button" id="lrCli" aria-pressed="true">Cliente</button>
-      <button type="button" id="lrAdm" aria-pressed="false">Administración</button>
-    </div>
-    <div class="gsec" id="gSec" style="display:none"><div id="gWrap"></div><div class="or">o con tu correo</div></div>
-    <div class="form">
-      <label class="lb" id="lnWrap" style="display:none">Nombre
-        <input class="field" name="lname" autocomplete="name" placeholder="Tu nombre">
-      </label>
-      <label class="lb">Correo electrónico
-        <input class="field" name="lemail" type="email" autocomplete="email" inputmode="email" placeholder="tucorreo@ejemplo.com">
-      </label>
-      <label class="lb">Contraseña
-        <input class="field" name="lpass" type="password" autocomplete="current-password" placeholder="Tu contraseña">
-      </label>
-      <p class="lnote hidden" id="lHint">Mínimo 6 caracteres.</p>
-      <span class="err hidden" id="lErr" role="alert"></span>
-    </div>
-    <div class="acts">
-      <button type="button" class="btn btn-ghost" id="lCancel">Cancelar</button>
-      <button type="submit" class="btn btn-primary" id="lSubmit">Ingresar</button>
-    </div>
-    <p class="alt" id="lAlt"><span id="lAltTxt">¿Aún no tienes cuenta?</span><button type="button" id="lSwap">Crear cuenta</button></p>
   </form>
 </div>
 
@@ -830,98 +794,6 @@ function byId(id){return products.filter(function(p){return p.id===id;})[0];}
 function catName(k){return CATS[k]||k;}
 var toastT; function toast(m){var t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(function(){t.classList.remove('on');},2400);}
 
-
-
-/* ---------- sesión y cuentas ---------- */
-function sha256(ascii){
-  function rr(v,a){return (v>>>a)|(v<<(32-a));}
-  var mp=Math.pow,mw=mp(2,32),i,j,res='',words=[],bl=ascii.length*8,hash=[],k=[],pc=0,ic={};
-  for(var c=2;pc<64;c++){if(!ic[c]){for(i=0;i<313;i+=c)ic[i]=c;hash[pc]=(mp(c,.5)*mw)|0;k[pc++]=(mp(c,1/3)*mw)|0;}}
-  ascii+='\x80';while(ascii.length%64-56)ascii+='\x00';
-  for(i=0;i<ascii.length;i++){j=ascii.charCodeAt(i);if(j>>8)return;words[i>>2]|=j<<((3-i)%4)*8;}
-  words[words.length]=((bl/mw)|0);words[words.length]=bl;
-  for(j=0;j<words.length;){var w=words.slice(j,j+=16),old=hash;hash=hash.slice(0,8);
-    for(i=0;i<64;i++){var w15=w[i-15],w2=w[i-2],a=hash[0],e=hash[4];
-      var t1=hash[7]+(rr(e,6)^rr(e,11)^rr(e,25))+((e&hash[5])^((~e)&hash[6]))+k[i]+(w[i]=(i<16)?w[i]:(w[i-16]+(rr(w15,7)^rr(w15,18)^(w15>>>3))+w[i-7]+(rr(w2,17)^rr(w2,19)^(w2>>>10)))|0);
-      var t2=(rr(a,2)^rr(a,13)^rr(a,22))+((a&hash[1])^(a&hash[2])^(hash[1]&hash[2]));
-      hash=[(t1+t2)|0].concat(hash);hash[4]=(hash[4]+t1)|0;}
-    for(i=0;i<8;i++)hash[i]=(hash[i]+old[i])|0;}
-  for(i=0;i<8;i++)for(j=3;j+1;j--){var b=(hash[i]>>(j*8))&255;res+=((b<16)?0:'')+b.toString(16);}
-  return res;}
-function hpw(email,pw){var s='velora.v1',h=sha256(unescape(encodeURIComponent(s+'|'+email.trim().toLowerCase()+'|'+pw)));for(var n=0;n<1500;n++)h=sha256(h+s);return h;}
-
-var ADMIN_EMAIL='admin@velora.com', ADMIN_HASH='04d276e630c81fab22c1cea51a986bf4aff2cbb741aefa2a7970402c6771688f';
-function users(){return store.get('users',[]);}
-function session(){return store.get('session',null);}
-function role(){var s=session();return s&&s.role||null;}
-var GOOGLE_CLIENT_ID=''; /* pega aqui tu ID de cliente de Google (termina en .apps.googleusercontent.com) */
-var lMode='login', lRole='cliente', lTries=0, lLock=0, gReady=false, gLoading=false;
-function gDecode(t){try{var b=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');while(b.length%4)b+='=';return JSON.parse(decodeURIComponent(atob(b).split('').map(function(c){return '%'+('00'+c.charCodeAt(0).toString(16)).slice(-2);}).join('')));}catch(e){return null;}}
-function onGoogle(r){
-  var p=gDecode(r&&r.credential);
-  if(!p||p.aud!==GOOGLE_CLIENT_ID||!p.email||p.email_verified===false||(p.exp&&p.exp*1000<Date.now())){lFail('No pudimos verificar tu cuenta de Google. Intenta de nuevo.');return;}
-  var em=String(p.email).toLowerCase(),nm=p.name||em.split('@')[0];
-  store.set('session',{role:'cliente',email:em,name:nm,via:'google'});
-  closeLogin();renderSession();toast('Hola, '+nm.split(' ')[0]);
-}
-function gInit(){
-  if(!GOOGLE_CLIENT_ID)return;
-  var go=function(){
-    if(!window.google||!google.accounts||!google.accounts.id)return;
-    if(!gReady){google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onGoogle,ux_mode:'popup'});gReady=true;}
-    var w=$('#gWrap');w.innerHTML='';
-    google.accounts.id.renderButton(w,{theme:'outline',size:'large',shape:'pill',text:'continue_with',logo_alignment:'left',locale:'es',width:Math.min(340,Math.max(220,$('#lform').clientWidth-56))});
-  };
-  if(window.google&&google.accounts){go();return;}
-  if(gLoading)return;gLoading=true;
-  var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=go;sc.onerror=function(){gLoading=false;$('#gSec').style.display='none';};
-  document.head.appendChild(sc);
-}
-function renderSession(){
-  var s=session(),el=$('#sess');
-  if(!s){el.innerHTML='<button class="btn btn-ghost btn-sm" id="loginBtn">Iniciar sesión</button>';return;}
-  var nm=s.role==='admin'?'Administración':'Hola, '+esc((s.name||'').split(' ')[0]);
-  el.innerHTML='<span class="who">'+nm+'</span><button class="hidebar" id="logoutBtn">Cerrar sesión</button>';
-}
-function lSync(){
-  var adm=lRole==='admin',reg=lMode==='register'&&!adm;
-  $('#lrCli').setAttribute('aria-pressed',!adm);$('#lrAdm').setAttribute('aria-pressed',adm);
-  $('#lTitle').textContent=reg?'Crear cuenta':(adm?'Acceso administración':'Iniciar sesión');
-  $('#lnWrap').style.display=reg?'grid':'none';
-  $('#lHint').classList.toggle('hidden',!reg);
-  $('#lSubmit').textContent=reg?'Crear cuenta':'Ingresar';
-  $('#lAlt').style.display=adm?'none':'block';
-  $('#gSec').style.display=(GOOGLE_CLIENT_ID&&!adm)?'grid':'none';
-  $('#lAltTxt').textContent=reg?'¿Ya tienes cuenta?':'¿Aún no tienes cuenta?';
-  $('#lSwap').textContent=reg?'Iniciar sesión':'Crear cuenta';
-  $('#lform').lpass.setAttribute('autocomplete',reg?'new-password':'current-password');
-  $('#lErr').classList.add('hidden');
-}
-function openLogin(r){lRole=r||'cliente';lMode='login';var f=$('#lform');f.reset();lSync();$('#loginModal').classList.add('on');gInit();setTimeout(function(){f.lemail.focus();},50);}
-function closeLogin(){$('#loginModal').classList.remove('on');}
-function lFail(m){var e=$('#lErr');e.textContent=m;e.classList.remove('hidden');}
-function doLogout(){try{window.google&&google.accounts&&google.accounts.id.disableAutoSelect();}catch(e){}store.set('session',null);cart={};renderSession();setView('tienda');updateCart();toast('Sesión cerrada');}
-function submitLogin(){
-  var f=$('#lform'),em=f.lemail.value.trim().toLowerCase(),pw=f.lpass.value,nm=f.lname.value.trim();
-  if(Date.now()<lLock){lFail('Demasiados intentos. Espera unos segundos.');return;}
-  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){lFail('Escribe un correo válido.');f.lemail.focus();return;}
-  if(!pw){lFail('Escribe tu contraseña.');f.lpass.focus();return;}
-  if(lRole==='admin'){
-    if(em===ADMIN_EMAIL&&hpw(em,pw)===ADMIN_HASH){lTries=0;store.set('session',{role:'admin',email:em,name:'Administración'});closeLogin();renderSession();setView('panel');toast('Bienvenido al panel');return;}
-    lTries++;if(lTries>=5){lLock=Date.now()+30000;lTries=0;}
-    lFail('Correo o contraseña incorrectos.');return;
-  }
-  if(lMode==='register'){
-    if(!nm){lFail('Escribe tu nombre.');f.lname.focus();return;}
-    if(pw.length<6){lFail('La contraseña debe tener al menos 6 caracteres.');f.lpass.focus();return;}
-    if(em===ADMIN_EMAIL||users().some(function(u){return u.email===em;})){lFail('Ese correo ya tiene una cuenta. Inicia sesión.');return;}
-    var us=users();us.push({name:nm,email:em,hash:hpw(em,pw)});store.set('users',us);
-    store.set('session',{role:'cliente',email:em,name:nm});closeLogin();renderSession();toast('Cuenta creada. Hola, '+nm.split(' ')[0]);return;
-  }
-  var u=users().filter(function(x){return x.email===em&&x.hash===hpw(em,pw);})[0];
-  if(!u){lTries++;if(lTries>=5){lLock=Date.now()+30000;lTries=0;}lFail('Correo o contraseña incorrectos.');return;}
-  lTries=0;store.set('session',{role:'cliente',email:em,name:u.name});closeLogin();renderSession();toast('Hola, '+u.name.split(' ')[0]);
-}
 
 /* ---------- movimiento ---------- */
 document.documentElement.classList.add('js');
@@ -1038,12 +910,10 @@ function phImg(p){return p.img?'<img src="'+p.img+'" alt="">':'<div class="nopho
 function sm(p){return '<div class="sm-ph">'+phImg(p)+'</div>';}
 function ordersBy(st){return orders.filter(function(o){return o.status===st;});}
 function setView(v){
-  var rl=role();
-  if(rl==='admin'&&VIEWS.indexOf(v)<0)v='panel';
-  if(rl!=='admin'&&v!=='tienda')v='tienda';
   view=v;
   var isAdmin=v!=='tienda';
   $('#shop').classList.toggle('hidden',isAdmin);$('#admin').classList.toggle('hidden',!isAdmin);
+  $('#segShop').setAttribute('aria-pressed',!isAdmin);$('#segAdmin').setAttribute('aria-pressed',isAdmin);
   if(isAdmin){
     $$('.side .nav[data-view]').forEach(function(b){b.setAttribute('aria-current',b.dataset.view===v?'page':'false');});
     VIEWS.forEach(function(x){$('#v-'+x).classList.toggle('hidden',x!==v);});
@@ -1221,13 +1091,9 @@ document.addEventListener('click',function(e){
   if(t.id==='doneBtn'){closeCart();return;}
   if(t.id==='openCart'){openCart();return;}
   if(t.id==='closeCart'){closeCart();return;}
-  if(t.id==='adminLogo'){e.preventDefault();setView('panel');return;}
-  if(t.id==='backShop'||t.id==='logoutBtn'){e.preventDefault();doLogout();return;}
-  if(t.id==='loginBtn'){openLogin('cliente');return;}
-  if(t.id==='lrCli'){lRole='cliente';lSync();gInit();return;}
-  if(t.id==='lrAdm'){lRole='admin';lMode='login';lSync();return;}
-  if(t.id==='lSwap'){lMode=lMode==='login'?'register':'login';lSync();return;}
-  if(t.id==='lCancel'){closeLogin();return;}
+  if(t.id==='segShop'||t.id==='backShop'||t.id==='adminLogo'){e.preventDefault();setView('tienda');return;}
+  if(t.id==='segAdmin'||t.id==='toAdmin'){setView(view==='tienda'?'panel':view);return;}
+  if(t.id==='hideBar'){document.body.classList.add('nobar');return;}
   if(t.id==='cbOpen'){openCart();return;}
   if(t.id==='mSaveNew'){again=true;$('#mSave').click();return;}
   if(t.dataset.go){invFilter=t.dataset.go;setView('inventario');return;}
@@ -1272,9 +1138,7 @@ document.addEventListener('submit',function(e){
   settings.low=Math.max(0,Math.floor(+f.low.value)||0);LOW=settings.low;settings.xmas=f.xmas.checked;
   save();renderFooter();syncWA();renderSettings();toast('Datos guardados');
 });
-document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeCart();restoreForm();closeModal();closeLogin();}});
-$('#loginModal').addEventListener('click',function(e){if(e.target===this)closeLogin();});
-$('#lform').addEventListener('submit',function(e){e.preventDefault();e.stopPropagation();submitLogin();});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeCart();restoreForm();closeModal();}});
 
 document.addEventListener('input',function(e){
   var t=e.target;
@@ -1320,11 +1184,11 @@ $('#pform').addEventListener('submit',function(e){
     $('#pills').innerHTML=h;
   };
 })();
-window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(VIEWS.indexOf(h)>-1||h==='tienda')setView(h);});
+window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
 
 renderPills();renderGrid();renderFooter();updateCart();revealAll();
-renderSession();
-var h0=location.hash.slice(1);if(role()==='admin')setView(VIEWS.indexOf(h0)>-1?h0:'panel');else if(h0!=='tienda'&&h0)setView('tienda');
+if(/[?&]demo=0/.test(location.search))document.body.classList.add('nobar');
+var h0=location.hash.slice(1);if(VIEWS.indexOf(h0)>-1)setView(h0);
 })();
 </script>
 </body>

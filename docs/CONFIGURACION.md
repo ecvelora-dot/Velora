@@ -1,5 +1,7 @@
 # Configuración
 
+> Las secciones "Cuenta de administración" e "Ingreso con Google" aplican solo a la versión con login, guardada en la etiqueta de Git `con-login`. La versión actual no tiene inicio de sesión.
+
 ## Cuenta de administración
 
 Una sola cuenta administradora, definida en `index.html` con las variables `ADMIN_EMAIL` y `ADMIN_HASH`.

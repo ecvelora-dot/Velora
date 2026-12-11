@@ -9,9 +9,8 @@ Este sitio es estático: no hay servidor ni base de datos. Es útil para present
 | Dónde se guardan los datos | En el navegador de cada persona (almacenamiento local). Productos, pedidos, stock y cuentas no se comparten entre dispositivos. |
 | Pedidos del administrador | El panel solo ve los pedidos hechos desde el mismo navegador. Los pedidos reales llegan por WhatsApp. |
 | Ventas del panel | Se calculan con los pedidos guardados en ese navegador. No reflejan las ventas de todos los clientes. |
-| Cuentas de clientes | Existen solo en el navegador donde se crearon. Un cliente no puede entrar desde otro dispositivo con la cuenta de correo. Con Google, la sesión también es local. |
-| Seguridad del administrador | El acceso separa las vistas, pero no protege los datos. Cualquier persona con conocimientos técnicos puede saltarse el login desde las herramientas del navegador. |
-| Contraseñas | Se guardan como hash, pero el hash del administrador va dentro del código público. Usa una contraseña larga y única. |
+| Cuentas de clientes | No existen en esta versión. |
+| Acceso al panel | Esta versión no tiene login. Cualquiera que abra el sitio puede pasar a la vista de Administración con el botón de arriba. |
 
 ## Qué NO hacer con esta versión
 
