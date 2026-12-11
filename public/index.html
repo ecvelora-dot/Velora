@@ -954,16 +954,16 @@ function buildMsg(oid,order){
   var items=order&&order.items?order.items:Object.keys(cart).filter(function(k){return cart[k]>0&&byId(k);}).map(function(k){var p=byId(k);return {name:p.name,code:p.code,cat:p.cat,qty:cart[k],price:p.price,line:Math.round(cart[k]*p.price*100)/100};});
   var total=order&&typeof order.total==='number'?order.total:Math.round(items.reduce(function(t,i){return t+i.line;},0)*100)/100;
   var units=items.reduce(function(t,i){return t+i.qty;},0);
-  var l=['✨ *¡Hola Velora!* Quiero hacer mi pedido 🛍️','🧾 *Pedido '+(oid||'nuevo')+'*',''];
+  var l=['✨ ¡Hola Velora! Quiero hacer mi pedido 🛍️','🧾 Pedido '+(oid||'nuevo'),''];
   items.forEach(function(i){
-    l.push((CAT_EMOJI[i.cat]||'🔸')+' *'+i.name+'*'+(i.code?' ('+i.code+')':''));
-    l.push('     '+i.qty+' × '+money(i.price)+' = *'+money(i.line)+'*');
+    l.push((CAT_EMOJI[i.cat]||'🔸')+' '+i.name+(i.code?' ('+i.code+')':''));
+    l.push('     '+i.qty+' × '+money(i.price)+' = '+money(i.line));
   });
-  l.push('━━━━━━━━━━━━','💰 *Total: '+money(total)+'*  ('+units+(units===1?' producto':' productos')+')','');
-  l.push('👤 *Nombre:* '+(form.name||'-'));
-  l.push(form.delivery==='envio'?'🚚 *Entrega:* Envío a '+(form.address||'-'):'🏬 *Entrega:* Retiro en tienda');
-  if(form.note)l.push('📝 *Nota:* '+form.note);
-  if(form.gift){l.push('','🎁 *Es para regalo*');if(form.giftMsg.trim())l.push('💌 *Tarjeta:* "'+form.giftMsg.trim()+'"');}
+  l.push('━━━━━━━━━━━━','💰 Total: '+money(total)+'  ('+units+(units===1?' producto':' productos')+')','');
+  l.push('👤 Nombre: '+(form.name||'-'));
+  l.push(form.delivery==='envio'?'🚚 Entrega: Envío a '+(form.address||'-'):'🏬 Entrega: Retiro en tienda');
+  if(form.note)l.push('📝 Nota: '+form.note);
+  if(form.gift){l.push('','🎁 Es para regalo');if(form.giftMsg.trim())l.push('💌 Tarjeta: "'+form.giftMsg.trim()+'"');}
   l.push('','¡Gracias! 💛');
   return l.join('\n');
 }

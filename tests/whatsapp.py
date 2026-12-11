@@ -27,7 +27,7 @@ with sync_playwright() as p:
         w.value.wait_for_timeout(900); w.value.close()
         msg=Q.unquote(wa[-1].split('text=')[1])
         exp_total=round(sum(cat[k]['price']*q for k,q in case.items()),2)
-        lines=re.findall(r'(\d+) × \$([\d.]+) = \*\$([\d.]+)\*',msg)
+        lines=re.findall(r'(\d+) × \$([\d.]+) = \$([\d.]+)',msg)
         tot=float(re.search(r'Total: \$([\d.]+)',msg).group(1))
         lines_ok=all(abs(int(a)*float(b)-float(c))<0.005 for a,b,c in lines) and len(lines)==len(case)
         qty_ok=sorted(int(a) for a,_,_ in lines)==sorted(case.values())
