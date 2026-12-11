@@ -764,7 +764,7 @@ td .low{margin-left:6px}
       <div class="lb">Foto
         <div class="uploader">
           <img id="prev" alt="Vista previa" src="data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==">
-          <div><input type="file" id="file" accept="image/*"><span class="help" style="display:block;margin-top:6px">JPG o PNG. Sin foto el producto se guarda oculto.</span></div>
+          <div><input type="file" id="file" accept="image/*"><button type="button" class="lnk hidden" id="mRmImg" style="display:block;padding-left:0;margin-top:6px;color:#B3261E">Quitar foto</button><span class="help" id="imgHelp" style="display:block;margin-top:6px">JPG o PNG. Sin foto el producto se guarda oculto.</span></div>
         </div>
       </div>
       <label class="lb">Descripción corta
@@ -1120,6 +1120,7 @@ function openModal(id){
   $('#mSaveNew').classList.toggle('hidden',!!editing);
   if(editing){f.name.value=editing.name;f.code.value=editing.code;f.cat.value=editing.cat;f.price.value=editing.price;f.stock.value=editing.stock;f.desc.value=editing.desc||'';f.pub.checked=editing.pub;$('#prev').src=editing.img||BLANK;}
   else{$('#prev').src=BLANK;f.cat.value=(invCat!=='todo'?invCat:lastCat);}
+  $('#mRmImg').classList.toggle('hidden',!(editing&&editing.img));
   $('#modal').classList.add('on'); setTimeout(function(){f.name.focus();},50);
 }
 function closeModal(){$('#modal').classList.remove('on');}
@@ -1185,6 +1186,7 @@ document.addEventListener('click',function(e){
   if(t.id==='aCancel'){pendingCheckout=false;closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
   if(t.id==='cbOpen'){openCart();return;}
+  if(t.id==='mRmImg'){newImg='';$('#prev').src=BLANK;$('#file').value='';t.classList.add('hidden');toast('Foto quitada. Elige otra o guarda: sin foto el producto queda oculto.');return;}
   if(t.id==='mSaveNew'){again=true;$('#mSave').click();return;}
   if(t.dataset.go){invFilter=t.dataset.go;setView('inventario');return;}
   if(t.dataset.if){invFilter=t.dataset.if;renderInv();return;}
@@ -1250,7 +1252,7 @@ document.addEventListener('change',function(e){
   else if(t.dataset&&t.dataset.pv){var pq=byId(t.dataset.pv),v=+t.value;if(isFinite(v)&&v>=0){pq.price=+v.toFixed(2);save();toast('Precio actualizado');}else{t.value=pq.price;}}
   else if(t.dataset&&t.dataset.sel){selected[t.dataset.sel]=t.checked;drawInvTable();}
   else if(t.dataset&&t.dataset.selall){invList().forEach(function(p){selected[p.id]=t.checked;});drawInvTable();}
-  else if(t.id==='file'&&t.files[0]){resizeImg(t.files[0],function(d){newImg=d;$('#prev').src=d;});}
+  else if(t.id==='file'&&t.files[0]){resizeImg(t.files[0],function(d){newImg=d;$('#prev').src=d;$('#mRmImg').classList.remove('hidden');});}
 });
 $('#pform').addEventListener('submit',function(e){
   e.preventDefault();var f=this,ok=true,more=again;again=false;
@@ -1261,7 +1263,7 @@ $('#pform').addEventListener('submit',function(e){
   if(!ok)return;
   var d={name:f.name.value.trim(),code:code,cat:f.cat.value,price:+(+f.price.value).toFixed(2),desc:f.desc.value.trim(),pub:f.pub.checked};
   var stock=Math.floor(+f.stock.value), msg;
-  if(editing){Object.assign(editing,d);if(newImg)editing.img=newImg;setStock(editing,stock,'Edición del producto');if(d.pub&&!editing.img){editing.pub=false;msg='Guardado oculto: agrega una foto para publicarlo';}else msg='Cambios guardados';}
+  if(editing){Object.assign(editing,d);if(newImg!==null)editing.img=newImg;setStock(editing,stock,'Edición del producto');if(d.pub&&!editing.img){editing.pub=false;msg='Guardado oculto: agrega una foto para publicarlo';}else msg='Cambios guardados';}
   else{d.id='n'+Date.now();d.img=newImg||'';d.stock=0;products.unshift(d);setStock(d,stock,'Producto nuevo');lastCat=d.cat;
     if(d.pub&&!d.img){d.pub=false;msg='Guardado oculto: agrega una foto para publicarlo';}else msg='Producto creado';}
   save();closeModal();renderAdmin();
