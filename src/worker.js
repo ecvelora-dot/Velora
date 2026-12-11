@@ -208,6 +208,8 @@ async function createOrder(req, env, user) {
   const delivery = b.delivery === 'envio' ? 'envio' : 'retiro';
   const address = delivery === 'envio' ? clean(b.address, 200) : '';
   const note = clean(b.note, 300);
+  const gift = b.gift ? 1 : 0;
+  const giftMsg = gift ? clean(b.giftMsg, 150) : '';
   if (!name) return fail(400, 'Escribe tu nombre.');
   if (delivery === 'envio' && !address) return fail(400, 'Escribe a dónde enviamos.');
   const want = new Map();
@@ -234,9 +236,9 @@ async function createOrder(req, env, user) {
     .bind(want.get(p.id), p.id, ts));
   // El número V-0001, V-0002… se calcula dentro de la misma transacción: dos compras nunca chocan.
   stmts.push(env.DB.prepare(
-    `INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,status,paid,total)
-     SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
-    .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, total));
+    `INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,gift,gift_msg,status,paid,total)
+     SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
+    .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, gift, giftMsg, total));
   for (const p of prods) {
     // copia fija de nombre y precio: si luego cambian, el historial no se altera
     stmts.push(env.DB.prepare(`INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(${OID},?,?,?,?)`)
@@ -274,7 +276,7 @@ async function adminState(env) {
     products: prods.results.map(rowToProduct),
     orders: ords.results.map((o) => ({
       id: o.id, ts: o.ts, name: o.name, delivery: o.delivery, address: o.address, note: o.note,
-      status: o.status, paid: !!o.paid, total: o.total, items: byOrder[o.id] || [],
+      status: o.status, paid: !!o.paid, total: o.total, items: byOrder[o.id] || [], gift: !!o.gift, giftMsg: o.gift_msg || '',
     })),
     moves: mv.results,
     settings,

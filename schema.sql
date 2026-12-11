@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS orders (
   delivery TEXT NOT NULL CHECK (delivery IN ('envio','retiro')),
   address TEXT NOT NULL DEFAULT '',
   note TEXT NOT NULL DEFAULT '',
+  gift INTEGER NOT NULL DEFAULT 0,
+  gift_msg TEXT NOT NULL DEFAULT '',
   status TEXT NOT NULL DEFAULT 'nuevo' CHECK (status IN ('nuevo','confirmado','entregado','cancelado')),
   paid INTEGER NOT NULL DEFAULT 0,
   total REAL NOT NULL
