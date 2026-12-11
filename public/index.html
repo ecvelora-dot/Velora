@@ -691,7 +691,7 @@ td .low{margin-left:6px}
       <button class="btn btn-primary" type="submit" id="aGo">Entrar</button>
       <button class="btn btn-ghost" type="button" id="aCancel">Cancelar</button>
     </div>
-    <p class="help" style="margin-top:12px"><button type="button" id="aSwap" style="background:none;border:0;padding:0;text-decoration:underline;color:inherit;font:inherit">Crear una cuenta de cliente</button></p>
+    <p class="help" style="margin-top:12px"><button type="button" id="aSwap" style="background:none;border:0;padding:0;text-decoration:underline;color:inherit;font:inherit">Crear cuenta</button></p>
   </form>
 </div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -1213,7 +1213,7 @@ function authSync(){
   $('#aHint').textContent=reg?'Con tu cuenta puedes ver tus pedidos.':'Clientes y equipo de Velora entran aquí.';
   $('#aNameWrap').classList.toggle('hidden',!reg);
   $('#aGo').textContent=reg?'Crear cuenta':'Entrar';
-  $('#aSwap').textContent=reg?'Ya tengo cuenta':'Crear una cuenta de cliente';
+  $('#aSwap').textContent=reg?'Ya tengo cuenta':'Crear cuenta';
   
   $('#aform').password.autocomplete=reg?'new-password':'current-password';
   $('#aErr').classList.add('hidden');
