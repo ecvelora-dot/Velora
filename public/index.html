@@ -433,7 +433,10 @@ td .pn small{color:var(--soft)}
 .chip.warn{border-color:#B3261E;color:#B3261E}
 .chip.off{background:#FBEDEB;border-color:#F1CFCB;color:#9B2C24}.chip.off::before{content:"\2715";font-size:10px;font-weight:700}
 .paychip{min-height:44px;padding:10px 14px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500}
-.paychip[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent-tint)}
+.paychip[aria-pressed="true"]{background:#EAF4EA;border-color:#CFE5CF;color:#1E5E22;font-weight:600}
+.paychip[aria-pressed="false"]{border-style:dashed;border-color:var(--ghost)}
+.kpi-sub{display:block;margin-top:6px;font-size:13px;color:var(--soft)}
+.pay-sheet{max-width:440px;text-align:center}.pay-sheet h2{margin-bottom:8px}.pay-acts{display:grid;gap:10px;margin:18px 0 6px}.pay-acts .btn{width:100%}
 .order .acts{display:flex;gap:8px;flex-wrap:wrap}
 .order .confirm{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-field);padding:14px;display:grid;gap:10px;font-size:14px}
 .task h2{display:flex;align-items:center;gap:10px}
@@ -806,6 +809,9 @@ td .low{margin-left:6px}
 <div class="modal" id="alertModal" role="dialog" aria-modal="true" aria-labelledby="alTitle">
   <div class="sheet my-sheet" style="max-width:620px"><div class="my-head"><h2 id="alTitle">Alertas</h2><button class="x" id="alClose" aria-label="Cerrar">&#x2715;</button></div><div id="alBody"></div></div>
 </div>
+<div class="modal" id="payModal" role="dialog" aria-modal="true" aria-labelledby="payTitle">
+  <div class="sheet pay-sheet"><h2 id="payTitle">¿Ya te pagaron?</h2><p class="sub" id="payTxt"></p><div class="pay-acts" id="payActs"></div><button class="lnk" id="payNo">Volver</button></div>
+</div>
 <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <form class="sheet" id="aform" novalidate>
     <h2 id="aTitle">Ingresar</h2>
@@ -1070,6 +1076,7 @@ function syncWA(){var a=$('#sendWA');if(a)a.href=waUrl();}
 /* ---------- admin ---------- */
 var VIEWS=['panel','pedidos','inventario','ajustes','analitica','clientes'];
 var ordTab='nuevo', invFilter='todo', selected={}, cancelling=null, again=false, lastCat='anillos-mujer';
+function isSale(o){return o.status==='confirmado'||o.status==='entregado';}
 var STATUS={nuevo:['new','Por confirmar'],confirmado:['att','Confirmado'],entregado:['','Entregado'],cancelado:['off','Cancelado']};
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);if(m<1)return 'ahora';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return 'hace '+d+(d===1?' día':' días');}
 function logMove(p,d,why){if(!d)return;var m={ts:Date.now(),name:p.name,d:d,why:why};moves.unshift(m);moves=moves.slice(0,150);pendingMoves.push(m);}
@@ -1204,6 +1211,11 @@ function escalate(){
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&isAdmin()&&pulseT){lastPulse=0;pulseTick();}});
 document.addEventListener('pointerdown',function(){if(isAdmin()&&!actx)unlockAudio();},{passive:true});
+function askPay(o){
+  $('#payTxt').innerHTML='<b>'+esc(o.id)+' · '+esc(o.name)+'</b> · '+money(o.total)+'<br>Marca si recibiste el pago para que tus números de cobro queden al día.';
+  $('#payActs').innerHTML='<button class="btn btn-primary" data-ost="'+o.id+'" data-to="entregado" data-paid="1">Entregado y cobrado</button><button class="btn btn-ghost" data-ost="'+o.id+'" data-to="entregado" data-paid="0">Entregado, cobro pendiente</button>';
+  $('#payModal').classList.add('on');
+}
 /* --- Hoy: lo que hay que hacer --- */
 function orderRow(o,btn){
   return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+' · '+esc(o.name)+'</b><small>'+ago(o.ts)+' · '+money(o.total)+' · '+(o.delivery==='envio'?'Envío':'Retiro')+(o.status!=='nuevo'&&!o.paid?' · por cobrar':'')+'</small></div></div><div class="chips">'+slaChip(o)+btn+'</div></div>';
@@ -1219,13 +1231,13 @@ function renderPanel(){
   var setDone=['city','hours','ig','pay','ship'].filter(function(k){return settings[k];}).length;
   var h='<h1>Hoy</h1><p class="sub">'+new Date().toLocaleDateString('es-EC',{weekday:'long',day:'numeric',month:'long'})+'. Esto es lo que necesita tu atención.</p>'+alertsBlock()+
    '<div class="kpis"><div class="kpi"><small>Pedidos por atender</small><b>'+(nuevos.length+conf.length)+'</b></div><div class="kpi"><small>Por cobrar</small><b>'+money(cobrar)+'</b></div><div class="kpi"><small>Por reponer</small><b>'+low.length+'</b></div><div class="kpi"><small>Publicados de '+products.length+'</small><b>'+pub+'</b></div></div>';
-  var vend=orders.filter(function(o){return o.status!=='cancelado';}), now=new Date(), mes=vend.filter(function(o){var d=new Date(o.ts);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
+  var vend=orders.filter(isSale), now=new Date(), mes=vend.filter(function(o){var d=new Date(o.ts);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear();});
   var sum=function(a){return a.reduce(function(t,o){return t+o.total;},0);};
-  var cobrado=sum(vend.filter(function(o){return o.paid;})), tk=vend.length?sum(vend)/vend.length:0, units={};
+  var cobrado=sum(vend.filter(function(o){return o.paid;})), porCobrar=sum(vend)-cobrado, tk=vend.length?sum(vend)/vend.length:0, units={};
   vend.forEach(function(o){(o.items||[]).forEach(function(i){units[i.name]=(units[i.name]||0)+i.qty;});});
   var top=Object.keys(units).sort(function(a,b){return units[b]-units[a];}).slice(0,5);
-  h+='<h2 style="font-size:24px;margin:0 0 14px">Ventas de la tienda</h2><div class="kpis"><div class="kpi"><small>Vendido este mes</small><b>'+money(sum(mes))+'</b></div><div class="kpi"><small>Pedidos este mes</small><b>'+mes.length+'</b></div><div class="kpi"><small>Cobrado en total</small><b>'+money(cobrado)+'</b></div><div class="kpi"><small>Ticket promedio</small><b>'+money(tk)+'</b></div></div>';
-  if(top.length)h+='<div class="panel" style="margin-bottom:36px"><h2>Lo más vendido</h2>'+top.map(function(n){return '<div class="row-simple"><div class="l"><div><b>'+esc(n)+'</b></div></div><div>'+units[n]+' uds.</div></div>';}).join('')+'<p class="help" style="margin-top:8px">No incluye pedidos cancelados.</p></div>';
+  h+='<h2 style="font-size:24px;margin:0 0 14px">Ventas de la tienda</h2><div class="kpis"><div class="kpi"><small>Vendido este mes</small><b>'+money(sum(mes))+'</b></div><div class="kpi"><small>Pedidos este mes</small><b>'+mes.length+'</b></div><div class="kpi"><small>Cobrado</small><b>'+money(cobrado)+'</b><span class="kpi-sub">Por cobrar: '+money(porCobrar)+'</span></div><div class="kpi"><small>Ticket promedio</small><b>'+money(tk)+'</b></div></div>';
+  if(top.length)h+='<div class="panel" style="margin-bottom:36px"><h2>Lo más vendido</h2>'+top.map(function(n){return '<div class="row-simple"><div class="l"><div><b>'+esc(n)+'</b></div></div><div>'+units[n]+' uds.</div></div>';}).join('')+'<p class="help" style="margin-top:8px">Cuenta pedidos confirmados y entregados. No incluye los por confirmar ni los cancelados.</p></div>';
   var tasks='';
   if(nuevos.length)tasks+='<div class="panel task"><h2>Pedidos por confirmar <span class="n">'+nuevos.length+'</span></h2>'+nuevos.slice(0,4).map(function(o){return orderRow(o,'<button class="btn btn-primary btn-sm" data-ost="'+o.id+'" data-to="confirmado">Confirmar</button>');}).join('')+(nuevos.length>4?'<button class="lnk" data-view="pedidos">Ver los '+nuevos.length+'</button>':'')+'<p class="help" style="margin-top:8px">Busca el código en tu WhatsApp, confirma disponibilidad y pago con el cliente, y pulsa Confirmar.</p></div>';
   if(conf.length)tasks+='<div class="panel task"><h2>Confirmados por entregar <span class="n">'+conf.length+'</span></h2>'+conf.slice(0,4).map(function(o){return orderRow(o,'<button class="btn btn-ghost btn-sm" data-ost="'+o.id+'" data-to="entregado">Entregado</button>');}).join('')+'</div>';
@@ -1286,8 +1298,8 @@ function renderOrders(){
     var next={nuevo:['confirmado','Confirmar pedido'],confirmado:['entregado','Marcar entregado']}[o.status];
     var d=new Date(o.ts), units=o.items.reduce(function(t,i){return t+i.qty;},0);
     var foot;
-    if(cancelling===o.id){foot='<div class="confirm"><span>¿Cancelar <b>'+esc(o.id)+'</b>? Se devolverán <b>'+units+' unidad'+(units>1?'es':'')+'</b> al inventario.</span><div class="acts"><button class="btn btn-ghost btn-sm" data-ocn="1">Volver</button><button class="btn btn-primary btn-sm" data-ocy="'+o.id+'">Sí, cancelar pedido</button></div></div>';}
-    else{foot='<div class="ft"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font-family:var(--font-d);font-size:22px">'+money(o.total)+'</b>'+((o.status==='confirmado'||o.status==='entregado')?'<button class="paychip" data-pay="'+o.id+'" aria-pressed="'+!!o.paid+'">'+(o.paid?'Cobrado':'Por cobrar')+'</button>':'')+'</div><div class="acts">'+((o.status==='nuevo'||o.status==='confirmado')?'<button class="btn btn-ghost btn-sm" data-oc="'+o.id+'">Cancelar</button>':'')+(next?'<button class="btn btn-primary btn-sm" data-ost="'+o.id+'" data-to="'+next[0]+'">'+next[1]+'</button>':'')+'</div></div>';}
+    if(cancelling===o.id){foot='<div class="confirm"><span>¿Cancelar <b>'+esc(o.id)+'</b>? Se devolverán <b>'+units+' unidad'+(units>1?'es':'')+'</b> al inventario.'+(o.paid?' <b style="color:#A1231B">Ya estaba cobrado: recuerda devolver '+money(o.total)+' al cliente.</b>':'')+'</span><div class="acts"><button class="btn btn-ghost btn-sm" data-ocn="1">Volver</button><button class="btn btn-primary btn-sm" data-ocy="'+o.id+'">Sí, cancelar pedido</button></div></div>';}
+    else{foot='<div class="ft"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font-family:var(--font-d);font-size:22px">'+money(o.total)+'</b>'+((o.status==='confirmado'||o.status==='entregado')?'<button class="paychip" data-pay="'+o.id+'" aria-pressed="'+!!o.paid+'" title="'+(o.paid?'Toca para deshacer':'Toca cuando recibas el pago')+'">'+(o.paid?'&#10003; Cobrado':'Marcar como cobrado')+'</button>':'')+'</div><div class="acts">'+((o.status==='nuevo'||o.status==='confirmado')?'<button class="btn btn-ghost btn-sm" data-oc="'+o.id+'">Cancelar</button>':'')+(next?'<button class="btn btn-primary btn-sm" data-ost="'+o.id+'" data-to="'+next[0]+'">'+next[1]+'</button>':'')+'</div></div>';}
     return '<article class="order" id="ord-'+esc(o.id)+'"><header><h3>'+esc(o.id)+' · '+esc(o.name)+'</h3><span class="chips">'+slaChip(o)+'<span class="chip '+st[0]+'">'+st[1]+'</span></span></header>'+
      '<div class="help">'+ago(o.ts)+' ('+d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'})+') · '+(o.delivery==='envio'?'Envío a '+esc(o.address||'-'):'Retiro')+(o.sample?' · ejemplo':'')+(o.email?' · <span title="Cuenta del cliente">'+esc(o.email)+'</span>':'')+'</div>'+
      '<ul>'+o.items.map(function(i){return '<li>'+i.qty+' x '+esc(i.name)+' ('+money(i.price*i.qty)+')</li>';}).join('')+'</ul>'+(o.note?'<div class="help">Nota: '+esc(o.note)+'</div>':'')+evList(o)+(o.gift?'<div class="gift-tag"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg> Para regalo'+(o.giftMsg?' · Tarjeta: “'+esc(o.giftMsg)+'”':'')+'</div>':'')+foot+'</article>';
@@ -1390,6 +1402,7 @@ document.addEventListener('click',function(e){
   if(t.id==='myClose'){$('#myModal').classList.remove('on');return;}
   if(t.id==='bell'||t.dataset.alerts){unlockAudio();renderAlertModal();$('#alertModal').classList.add('on');return;}
   if(t.id==='alClose'){$('#alertModal').classList.remove('on');return;}
+  if(t.id==='payNo'){$('#payModal').classList.remove('on');return;}
   if(t.id==='alTest'){chime(true);return;}
   if(t.id==='alPerm'){try{Notification.requestPermission().then(function(){renderAlertModal();});}catch(e){}return;}
   if(t.dataset.goord){var go=orders.filter(function(x){return x.id===t.dataset.goord;})[0];$('#alertModal').classList.remove('on');if(go){ordTab=go.status;setView('pedidos');var el=document.getElementById('ord-'+go.id);if(el){el.scrollIntoView({block:'center'});el.classList.add('flash');setTimeout(function(){el.classList.remove('flash');},1600);}}return;}
@@ -1424,7 +1437,11 @@ document.addEventListener('click',function(e){
   if(t.dataset.del){var p2=byId(t.dataset.del);if(p2&&confirm_inline(p2)){} return;}
   if(t.dataset.sd||t.dataset.si){var id=t.dataset.sd||t.dataset.si,pp=byId(id);setStock(pp,pp.stock+(t.dataset.si?1:-1),'Ajuste manual');save();renderAdmin();return;}
   if(t.dataset.pub){var q=byId(t.dataset.pub);if(!q.pub&&!q.img){toast('Agrega una foto para publicarlo');openModal(q.id);return;}q.pub=!q.pub;save();renderAdmin();toast(q.pub?'Publicado en la tienda':'Oculto de la tienda');return;}
-  if(t.dataset.ost){var o2=orders.filter(function(x){return x.id===t.dataset.ost;})[0];o2.status=t.dataset.to;addEv(o2,{confirmado:'Confirmado',entregado:'Entregado',nuevo:'Vuelto a por confirmar'}[o2.status]);save();renderAdmin();toast(o2.id+': '+STATUS[o2.status][1]);return;}
+  if(t.dataset.ost){var o2=orders.filter(function(x){return x.id===t.dataset.ost;})[0];
+    if(t.dataset.to==='entregado'&&!o2.paid&&t.dataset.paid===undefined){askPay(o2);return;}
+    $('#payModal').classList.remove('on');
+    if(t.dataset.paid==='1'){o2.paid=true;addEv(o2,'Marcado como cobrado');}
+    o2.status=t.dataset.to;addEv(o2,{confirmado:'Confirmado',entregado:'Entregado',nuevo:'Vuelto a por confirmar'}[o2.status]);save();renderAdmin();toast(o2.id+': '+STATUS[o2.status][1]);return;}
   if(t.id==='mCancel'){closeModal();return;}
   if(t.id==='confirmDel'){products=products.filter(function(x){return x.id!==t.dataset.id;});delete cart[t.dataset.id];save();closeModal();renderAdmin();toast('Producto eliminado');return;}
 });
@@ -1565,7 +1582,7 @@ function renderAnalytics(force){
   var tc=Object.keys(cats).sort(function(a,c){return cats[c]-cats[a];}), cmax=Math.max.apply(null,tc.map(function(k){return cats[k];}).concat([1]));
   h+='<div class="an-grid"><div class="panel"><h2>Lo más vendido</h2>'+(tp.length?tp.map(function(k,i){return '<div class="row-simple"><div class="l"><span class="rk">'+(i+1)+'</span><div><b>'+esc(k)+'</b><small>'+prod[k].q+' uds.</small></div></div><b>'+money(prod[k].a)+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div>'+
    '<div class="panel"><h2>Por categoría</h2>'+(tc.length?tc.map(function(k){return '<div class="cbar"><span>'+esc(catName(k))+'</span><div><i style="width:'+Math.round(cats[k]/cmax*100)+'%"></i></div><b>'+money(cats[k])+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div></div>'+
-   '<div class="kpis kpis3"><div class="kpi"><small>Cobrado</small><b>'+money(cur.paid)+'</b></div><div class="kpi"><small>Pedidos para regalo</small><b>'+cur.gifts+'</b></div><div class="kpi"><small>Clientes nuevos</small><b>'+cur.signups+'</b></div></div>'+
+   '<div class="kpis kpis3"><div class="kpi"><small>Cobrado</small><b>'+money(cur.paid)+'</b><span class="kpi-sub">Por cobrar: '+money(Math.max(0,cur.total-cur.paid))+'</span></div><div class="kpi"><small>Pedidos para regalo</small><b>'+cur.gifts+'</b></div><div class="kpi"><small>Clientes nuevos</small><b>'+cur.signups+'</b></div></div>'+
    '<button class="lnk" data-csv="days" style="padding-left:0">Descargar ventas por día en Excel (CSV)</button>';
   el.innerHTML=h;
 }

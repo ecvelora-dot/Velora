@@ -414,17 +414,18 @@ async function adminSync(req, env) {
 }
 
 /* ---------- analítica (todo el historial, agregado en la base) ---------- */
+// Venta = pedido confirmado o entregado. Los "por confirmar" aún no son venta y los cancelados nunca lo son.
 // Ecuador = UTC-5: los días se cortan a la medianoche local
 const LOCAL = "(ts/1000 - 18000)";
 async function analytics(env) {
   const since = Date.now() - 800 * 864e5;
   const [days, items, years, cust] = await Promise.all([
     env.DB.prepare(`SELECT date(${LOCAL},'unixepoch') d, COUNT(*) n, ROUND(SUM(total),2) total, SUM(gift) gifts,
-      SUM(CASE WHEN paid=1 THEN total ELSE 0 END) paid FROM orders WHERE status <> 'cancelado' AND ts > ? GROUP BY d ORDER BY d`).bind(since).all(),
+      SUM(CASE WHEN paid=1 THEN total ELSE 0 END) paid FROM orders WHERE status IN ('confirmado','entregado') AND ts > ? GROUP BY d ORDER BY d`).bind(since).all(),
     env.DB.prepare(`SELECT date(${LOCAL.replace('ts','o.ts')},'unixepoch') d, i.name, COALESCE(p.cat,'') cat, SUM(i.qty) qty, ROUND(SUM(i.qty*i.price),2) amount
       FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN products p ON p.id = i.product_id
-      WHERE o.status <> 'cancelado' AND o.ts > ? GROUP BY d, i.name`).bind(since).all(),
-    env.DB.prepare(`SELECT strftime('%Y',${LOCAL},'unixepoch') y, COUNT(*) n, ROUND(SUM(total),2) total FROM orders WHERE status <> 'cancelado' GROUP BY y ORDER BY y`).all(),
+      WHERE o.status IN ('confirmado','entregado') AND o.ts > ? GROUP BY d, i.name`).bind(since).all(),
+    env.DB.prepare(`SELECT strftime('%Y',${LOCAL},'unixepoch') y, COUNT(*) n, ROUND(SUM(total),2) total FROM orders WHERE status IN ('confirmado','entregado') GROUP BY y ORDER BY y`).all(),
     env.DB.prepare(`SELECT date(created_at/1000 - 18000,'unixepoch') d, COUNT(*) n FROM users WHERE role='cliente' GROUP BY d`).all(),
   ]);
   return json({ ok: true, days: days.results, items: items.results, years: years.results, signups: cust.results, at: Date.now() });
@@ -432,7 +433,7 @@ async function analytics(env) {
 
 async function customers(env) {
   const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.email, u.created_at, u.google_sub IS NOT NULL AS google,
-      COUNT(o.id) orders, ROUND(COALESCE(SUM(CASE WHEN o.status <> 'cancelado' THEN o.total END),0),2) spent, MAX(o.ts) last
+      COUNT(o.id) orders, ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') THEN o.total END),0),2) spent, MAX(o.ts) last
     FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.role = 'cliente' GROUP BY u.id ORDER BY last DESC NULLS LAST, u.created_at DESC LIMIT 2000`).all();
   return json({ ok: true, customers: results });
 }

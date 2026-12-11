@@ -134,7 +134,7 @@ ok(req('/api/admin/sync',{'products':[{'id':'x2','name':'Sin foto','cat':'gafas'
 req('/api/admin/sync',{'deleted':['x2']},A); ok(not any(x['id']=='x2' for x in req('/api/admin/state',ck=A)[1]['products']),'eliminar producto funciona')
 ok(req('/api/admin/sync',{'products':[{'id':'bad','name':'x','cat':'gafas','price':-1,'stock':1}]},A)[0]==400,'precio negativo se rechaza')
 # analítica y clientes
-an=req('/api/admin/analytics',ck=A)[1]; ok(an['ok'] and sum(d['n'] for d in an['days'])>=20,'analítica responde (%d pedidos en días)'%sum(d['n'] for d in an['days']))
+an=req('/api/admin/analytics',ck=A)[1]; _st=req('/api/admin/state',ck=A)[1]; _ventas=len([o for o in _st['orders'] if o['status'] in ('confirmado','entregado')]); ok(an['ok'] and sum(d['n'] for d in an['days'])==_ventas,'analítica cuenta solo ventas confirmadas o entregadas (%d de %d pedidos)'%(sum(d['n'] for d in an['days']),len(_st['orders'])))
 ok(all(d['d'] for d in an['days']),'analítica sin pedidos cancelados ni fechas vacías')
 cu=req('/api/admin/customers',ck=A)[1]['customers']; ok(len(cu)>=20,'clientes: %d cuentas'%len(cu))
 cid=[c for c in cu if c['email']==cemail.lower()][0]['id']
