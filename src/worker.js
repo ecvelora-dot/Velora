@@ -246,6 +246,7 @@ async function createOrder(req, env, user) {
     stmts.push(env.DB.prepare(`INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,'Pedido ' || ${OID})`)
       .bind(ts, p.name, -want.get(p.id), nonce));
   }
+  stmts.push(env.DB.prepare(`INSERT INTO order_events(order_id,ts,what) VALUES(${OID},?,'Pedido recibido')`).bind(nonce, ts));
   stmts.push(env.DB.prepare('SELECT id FROM orders WHERE nonce = ?').bind(nonce));
   let res;
   try {
@@ -262,13 +263,16 @@ async function createOrder(req, env, user) {
 
 /* ---------- administración ---------- */
 async function adminState(env) {
-  const [prods, ords, items, mv, settings] = await Promise.all([
+  const [prods, ords, items, mv, settings, ev] = await Promise.all([
     env.DB.prepare(`SELECT ${PRODUCT_COLS} FROM products ORDER BY rowid DESC`).all(),
-    env.DB.prepare(`SELECT * FROM orders WHERE ts > ?1 OR status IN ('nuevo','confirmado') ORDER BY ts DESC LIMIT 3000`).bind(Date.now() - 120 * 864e5).all(),
+    env.DB.prepare(`SELECT o.*, u.email AS email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.ts > ?1 OR o.status IN ('nuevo','confirmado') ORDER BY o.ts DESC LIMIT 3000`).bind(Date.now() - 120 * 864e5).all(),
     env.DB.prepare(`SELECT i.* FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.ts > ?1 OR o.status IN ('nuevo','confirmado')`).bind(Date.now() - 120 * 864e5).all(),
     env.DB.prepare('SELECT ts,name,d,why FROM moves ORDER BY id DESC LIMIT 150').all(),
     readSettings(env),
+    env.DB.prepare(`SELECT e.order_id, e.ts, e.what FROM order_events e JOIN orders o ON o.id = e.order_id WHERE o.ts > ?1 OR o.status IN ('nuevo','confirmado') ORDER BY e.ts`).bind(Date.now() - 120 * 864e5).all(),
   ]);
+  const evs = {};
+  for (const e of ev.results) (evs[e.order_id] ||= []).push({ ts: e.ts, what: e.what });
   const byOrder = {};
   for (const it of items.results) (byOrder[it.order_id] ||= []).push({ id: it.product_id, name: it.name, qty: it.qty, price: it.price });
   return json({
@@ -276,7 +280,7 @@ async function adminState(env) {
     products: prods.results.map(rowToProduct),
     orders: ords.results.map((o) => ({
       id: o.id, ts: o.ts, name: o.name, delivery: o.delivery, address: o.address, note: o.note,
-      status: o.status, paid: !!o.paid, total: o.total, items: byOrder[o.id] || [], gift: !!o.gift, giftMsg: o.gift_msg || '',
+      status: o.status, paid: !!o.paid, total: o.total, items: byOrder[o.id] || [], gift: !!o.gift, giftMsg: o.gift_msg || '', email: o.email || '', events: evs[o.id] || [],
     })),
     moves: mv.results,
     settings,
@@ -313,7 +317,14 @@ async function adminSync(req, env) {
     stmts.push(env.DB.prepare('DELETE FROM products WHERE id = ?').bind(clean(id, 40)));
   for (const o of Array.isArray(b.orders) ? b.orders.slice(0, 200) : []) {
     if (!['nuevo', 'confirmado', 'entregado', 'cancelado'].includes(o.status)) return fail(400, 'Estado no válido.');
-    stmts.push(env.DB.prepare('UPDATE orders SET status = ?, paid = ? WHERE id = ?').bind(o.status, o.paid ? 1 : 0, clean(o.id, 20)));
+    const oid = clean(o.id, 20), paid = o.paid ? 1 : 0;
+    const LABEL = { nuevo: 'Vuelto a por confirmar', confirmado: 'Confirmado', entregado: 'Entregado', cancelado: 'Cancelado' };
+    // historial: se registra solo si el estado o el cobro cambian de verdad
+    stmts.push(env.DB.prepare('INSERT INTO order_events(order_id,ts,what) SELECT id,?,? FROM orders WHERE id = ? AND status <> ?')
+      .bind(now, LABEL[o.status], oid, o.status));
+    stmts.push(env.DB.prepare('INSERT INTO order_events(order_id,ts,what) SELECT id,?,? FROM orders WHERE id = ? AND paid <> ?')
+      .bind(now, paid ? 'Marcado como cobrado' : 'Marcado por cobrar', oid, paid));
+    stmts.push(env.DB.prepare('UPDATE orders SET status = ?, paid = ? WHERE id = ?').bind(o.status, paid, oid));
   }
   if (b.settings && typeof b.settings === 'object')
     for (const k of SETTING_KEYS) if (k in b.settings)
@@ -324,6 +335,43 @@ async function adminSync(req, env) {
       .bind(Math.floor(+m.ts) || now, clean(m.name, 120), Math.floor(+m.d) || 0, clean(m.why, 80)));
   if (stmts.length) await env.DB.batch(stmts);
   return json({ ok: true });
+}
+
+/* ---------- analítica (todo el historial, agregado en la base) ---------- */
+// Ecuador = UTC-5: los días se cortan a la medianoche local
+const LOCAL = "(ts/1000 - 18000)";
+async function analytics(env) {
+  const since = Date.now() - 800 * 864e5;
+  const [days, items, years, cust] = await Promise.all([
+    env.DB.prepare(`SELECT date(${LOCAL},'unixepoch') d, COUNT(*) n, ROUND(SUM(total),2) total, SUM(gift) gifts,
+      SUM(CASE WHEN paid=1 THEN total ELSE 0 END) paid FROM orders WHERE status <> 'cancelado' AND ts > ? GROUP BY d ORDER BY d`).bind(since).all(),
+    env.DB.prepare(`SELECT date(${LOCAL.replace('ts','o.ts')},'unixepoch') d, i.name, COALESCE(p.cat,'') cat, SUM(i.qty) qty, ROUND(SUM(i.qty*i.price),2) amount
+      FROM order_items i JOIN orders o ON o.id = i.order_id LEFT JOIN products p ON p.id = i.product_id
+      WHERE o.status <> 'cancelado' AND o.ts > ? GROUP BY d, i.name`).bind(since).all(),
+    env.DB.prepare(`SELECT strftime('%Y',${LOCAL},'unixepoch') y, COUNT(*) n, ROUND(SUM(total),2) total FROM orders WHERE status <> 'cancelado' GROUP BY y ORDER BY y`).all(),
+    env.DB.prepare(`SELECT date(created_at/1000 - 18000,'unixepoch') d, COUNT(*) n FROM users WHERE role='cliente' GROUP BY d`).all(),
+  ]);
+  return json({ ok: true, days: days.results, items: items.results, years: years.results, signups: cust.results, at: Date.now() });
+}
+
+async function customers(env) {
+  const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.email, u.created_at, u.google_sub IS NOT NULL AS google,
+      COUNT(o.id) orders, ROUND(COALESCE(SUM(CASE WHEN o.status <> 'cancelado' THEN o.total END),0),2) spent, MAX(o.ts) last
+    FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.role = 'cliente' GROUP BY u.id ORDER BY last DESC NULLS LAST, u.created_at DESC LIMIT 2000`).all();
+  return json({ ok: true, customers: results });
+}
+
+async function customerOrders(env, userId) {
+  const [o, i, e] = await Promise.all([
+    env.DB.prepare('SELECT id,ts,status,paid,total,delivery,address,gift,gift_msg FROM orders WHERE user_id = ? ORDER BY ts DESC LIMIT 100').bind(userId).all(),
+    env.DB.prepare('SELECT i.order_id,i.name,i.qty,i.price FROM order_items i JOIN orders o ON o.id=i.order_id WHERE o.user_id = ?').bind(userId).all(),
+    env.DB.prepare('SELECT e.order_id,e.ts,e.what FROM order_events e JOIN orders o ON o.id=e.order_id WHERE o.user_id = ? ORDER BY e.ts').bind(userId).all(),
+  ]);
+  const it = {}, ev = {};
+  for (const r of i.results) (it[r.order_id] ||= []).push({ name: r.name, qty: r.qty, price: r.price });
+  for (const r of e.results) (ev[r.order_id] ||= []).push({ ts: r.ts, what: r.what });
+  return o.results.map((r) => ({ id: r.id, ts: r.ts, status: r.status, paid: !!r.paid, total: r.total, delivery: r.delivery,
+    gift: !!r.gift, giftMsg: r.gift_msg, items: it[r.id] || [], events: ev[r.id] || [] }));
 }
 
 /* ---------- enrutador ---------- */
@@ -366,8 +414,7 @@ export default {
       if (path === '/api/my-orders' && req.method === 'GET') {
         const u = await currentUser(req, env);
         if (!u) return fail(401, 'Inicia sesión.');
-        const { results } = await env.DB.prepare('SELECT id,ts,status,total FROM orders WHERE user_id = ? ORDER BY ts DESC LIMIT 50').bind(u.id).all();
-        return json({ ok: true, orders: results });
+        return json({ ok: true, orders: await customerOrders(env, u.id) });
       }
       if (path.startsWith('/api/admin/')) {
         const u = await currentUser(req, env);
@@ -375,6 +422,10 @@ export default {
         if (u.role !== 'admin') return fail(403, 'Solo para administración.');
         if (path === '/api/admin/state' && req.method === 'GET') return await adminState(env);
         if (path === '/api/admin/sync' && req.method === 'POST') return await adminSync(req, env);
+        if (path === '/api/admin/analytics' && req.method === 'GET') return await analytics(env);
+        if (path === '/api/admin/customers' && req.method === 'GET') return await customers(env);
+        const m = /^\/api\/admin\/customers\/(\d+)$/.exec(path);
+        if (m && req.method === 'GET') return json({ ok: true, orders: await customerOrders(env, +m[1]) });
       }
       return fail(404, 'No encontrado.');
     } catch (e) {

@@ -62,6 +62,25 @@ body.nobar .demobar{display:none}
 .gift-box .lb{margin-top:10px}
 .gift-tag{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:999px;background:#F6E7D3;color:#6B4423;font-size:13px}
 .gift-tag .ic{width:15px;height:15px}
+.evs{margin-top:8px;font-size:14px}.evs summary{cursor:pointer;color:var(--soft);min-height:32px;display:inline-flex;align-items:center}
+.evs ol{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line)}.evs li{display:flex;gap:10px;align-items:baseline;padding:3px 0}.evs li small{color:var(--soft)}
+.an-title{font-size:24px;margin:0 0 14px}
+.kpi .up,.kpi .dn{display:block;font-size:13px;margin-top:8px;font-weight:500}.kpi .up{color:#2E7D32}.kpi .dn{color:#B3261E}
+.kpis3{grid-template-columns:repeat(3,1fr)}
+.chart-wrap{padding:18px 14px 8px}.chart{width:100%;height:auto;display:block}
+.chart .gl{stroke:var(--line);stroke-width:1}.chart .ax{font-size:11px;fill:var(--soft)}.chart .lb{font-size:11px;fill:var(--soft);text-anchor:middle}.chart .v{font-size:11px;fill:var(--ink);text-anchor:middle;font-weight:600}
+.chart .b{fill:var(--accent-tint);transition:fill .15s}.chart .bg{cursor:pointer;outline:none}.chart .bg:hover .b,.chart .bg:focus .b{fill:var(--accent-hi)}.chart .bg.on .b{fill:var(--primary)}.chart .hit{fill:transparent}
+.an-grid{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.rk{width:26px;height:26px;border-radius:50%;background:var(--accent-tint);display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;flex:none}
+.cbar{display:grid;grid-template-columns:120px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}.cbar div{background:var(--accent-tint);border-radius:999px;height:10px;overflow:hidden}.cbar i{display:block;height:100%;background:var(--accent)}
+.cus{display:flex;flex-direction:column;gap:10px}.cu{background:var(--card);border:1px solid var(--line);border-radius:var(--r-card)}
+.cu-h{display:flex;align-items:center;gap:14px;width:100%;background:none;border:0;padding:14px 18px;text-align:left;min-height:64px;flex-wrap:wrap}
+.cu-h .av{width:38px;height:38px;border-radius:50%;background:var(--accent-tint);display:flex;align-items:center;justify-content:center;font-weight:600;flex:none}
+.cu-n{flex:1;min-width:160px}.cu-n b,.cu-s b{display:block}.cu-n small,.cu-s small{color:var(--soft);font-size:13px}.cu-s{text-align:right}
+.cu-b{padding:0 18px 12px}.cu-b .row-simple .l{min-width:0;flex:1}.cu-b .chips{display:flex;gap:10px;align-items:center;flex:none;white-space:nowrap}
+.track{display:flex;list-style:none;padding:0;margin:12px 0;gap:6px}.track li{flex:1;text-align:center;font-size:13px;padding:6px 4px;border-radius:999px;background:var(--surface);color:var(--soft)}.track li.done{background:var(--primary);color:var(--primary-ink)}
+.order.my{margin-bottom:14px}.order.my .ft{display:flex;justify-content:space-between;align-items:center}
+@media (max-width:860px){.an-grid{grid-template-columns:1fr}.kpis3{grid-template-columns:1fr 1fr}.cu-s{text-align:left;width:100%;padding-left:52px}}
 .hdr-act{display:flex;align-items:center;gap:8px}
 @media (max-width:600px){.hdr-act{gap:6px}.hdr-act .btn{padding:9px 12px;font-size:13px;gap:6px}}
 @media (max-width:370px){.hdr-act .btn{padding:8px 9px;font-size:12px}.hdr-act .cart-btn .ic{display:none}}
@@ -536,7 +555,7 @@ td .low{margin-left:6px}
       <a href="#preguntas">Preguntas</a>
       <a href="#" id="navWA" target="_blank" rel="noopener">Contáctanos</a>
     </nav>
-    <div class="hdr-act"><button class="btn btn-ghost btn-sm" id="hdrAcc">Ingresar</button><button class="btn btn-ghost btn-sm cart-btn" id="openCart"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Carrito <span class="cart-count" id="cartCount">0</span></button></div>
+    <div class="hdr-act"><button class="btn btn-ghost btn-sm hidden" id="hdrOrders">Mis pedidos</button><button class="btn btn-ghost btn-sm" id="hdrAcc">Ingresar</button><button class="btn btn-ghost btn-sm cart-btn" id="openCart"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Carrito <span class="cart-count" id="cartCount">0</span></button></div>
   </div></header>
 
   <main id="tienda">
@@ -656,6 +675,8 @@ td .low{margin-left:6px}
       <small>Panel de administración</small>
       <button class="nav" data-view="panel" aria-current="page">Hoy</button>
       <button class="nav" data-view="pedidos">Pedidos <span class="low" id="newOrders" style="margin-left:6px">0</span></button>
+      <button class="nav" data-view="analitica">Analítica</button>
+      <button class="nav" data-view="clientes">Clientes</button>
       <button class="nav" data-view="inventario">Inventario</button>
       <button class="nav" data-view="ajustes">Mi tienda</button>
       <div class="grow"></div>
@@ -666,6 +687,8 @@ td .low{margin-left:6px}
       <div id="v-inventario" class="hidden"></div>
       <div id="v-pedidos" class="hidden"></div>
       <div id="v-ajustes" class="hidden"></div>
+      <div id="v-analitica" class="hidden"></div>
+      <div id="v-clientes" class="hidden"></div>
     </main>
   </div>
 </div>
@@ -685,6 +708,9 @@ td .low{margin-left:6px}
 </aside>
 
 <!-- modal producto -->
+<div class="modal" id="myModal" role="dialog" aria-modal="true" aria-labelledby="myTitle">
+  <div class="sheet" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="myTitle">Mis pedidos</h2><button class="btn btn-ghost btn-sm" id="myClose">Cerrar</button></div><div id="myBody"></div></div>
+</div>
 <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <form class="sheet" id="aform" novalidate>
     <h2 id="aTitle">Ingresar</h2>
@@ -904,7 +930,7 @@ function waUrl(oid){return 'https://wa.me/'+settings.wa+'?text='+encodeURICompon
 function syncWA(){var a=$('#sendWA');if(a)a.href=waUrl();}
 
 /* ---------- admin ---------- */
-var VIEWS=['panel','pedidos','inventario','ajustes'];
+var VIEWS=['panel','pedidos','inventario','ajustes','analitica','clientes'];
 var ordTab='nuevo', invFilter='todo', selected={}, cancelling=null, again=false, lastCat='anillos-mujer';
 var STATUS={nuevo:['new','Por confirmar'],confirmado:['att','Confirmado'],entregado:['','Entregado'],cancelado:['x','Cancelado']};
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);if(m<1)return 'ahora';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return 'hace '+d+(d===1?' día':' días');}
@@ -931,7 +957,7 @@ function setView(v){
 }
 function renderAdmin(){
   $('#newOrders').textContent=ordersBy('nuevo').length;
-  if(view==='panel')renderPanel();else if(view==='inventario')renderInv();else if(view==='pedidos')renderOrders();else if(view==='ajustes')renderSettings();
+  if(view==='panel')renderPanel();else if(view==='inventario')renderInv();else if(view==='pedidos')renderOrders();else if(view==='ajustes')renderSettings();else if(view==='analitica')renderAnalytics();else if(view==='clientes')renderCustomers();
 }
 /* --- Hoy: lo que hay que hacer --- */
 function orderRow(o,btn){
@@ -1008,7 +1034,7 @@ function drawInvTable(){
 function renderOrders(){
   var T=[['nuevo','Por confirmar'],['confirmado','Confirmados'],['entregado','Entregados'],['cancelado','Cancelados'],['todos','Todos']];
   var h='<h1>Pedidos</h1><p class="sub">Cada pedido llega a tu WhatsApp con su código (por ejemplo V-0003). Búscalo aquí, confírmalo y avanza el estado hasta entregarlo.</p>'+
-   '<div class="tabs" role="group" aria-label="Estado del pedido">'+T.map(function(t){var n=t[0]==='todos'?orders.length:ordersBy(t[0]).length;return '<button class="tab" data-ot="'+t[0]+'" aria-pressed="'+(ordTab===t[0])+'">'+t[1]+'<b>'+n+'</b></button>';}).join('')+'</div>';
+   '<div style="margin:-12px 0 18px"><button class="lnk" data-csv="orders" style="padding-left:0">Descargar pedidos en Excel (CSV)</button></div><div class="tabs" role="group" aria-label="Estado del pedido">'+T.map(function(t){var n=t[0]==='todos'?orders.length:ordersBy(t[0]).length;return '<button class="tab" data-ot="'+t[0]+'" aria-pressed="'+(ordTab===t[0])+'">'+t[1]+'<b>'+n+'</b></button>';}).join('')+'</div>';
   var l=orders.filter(function(o){return ordTab==='todos'||o.status===ordTab;});
   if(!l.length){h+='<div class="empty"><strong>'+(orders.length?'No hay pedidos en este estado':'Aún no hay pedidos')+'</strong>'+(orders.length?'Revisa otra pestaña.':'Cuando un cliente envíe su carrito aparecerá aquí.')+'</div>';}
   else{h+='<div class="orders">'+l.map(function(o){
@@ -1020,8 +1046,8 @@ function renderOrders(){
     if(cancelling===o.id){foot='<div class="confirm"><span>¿Cancelar <b>'+esc(o.id)+'</b>? Se devolverán <b>'+units+' unidad'+(units>1?'es':'')+'</b> al inventario.</span><div class="acts"><button class="btn btn-ghost btn-sm" data-ocn="1">Volver</button><button class="btn btn-primary btn-sm" data-ocy="'+o.id+'">Sí, cancelar pedido</button></div></div>';}
     else{foot='<div class="ft"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font-family:var(--font-d);font-size:22px">'+money(o.total)+'</b>'+((o.status==='confirmado'||o.status==='entregado')?'<button class="paychip" data-pay="'+o.id+'" aria-pressed="'+!!o.paid+'">'+(o.paid?'Cobrado':'Por cobrar')+'</button>':'')+'</div><div class="acts">'+((o.status==='nuevo'||o.status==='confirmado')?'<button class="btn btn-ghost btn-sm" data-oc="'+o.id+'">Cancelar</button>':'')+(next?'<button class="btn btn-primary btn-sm" data-ost="'+o.id+'" data-to="'+next[0]+'">'+next[1]+'</button>':'')+'</div></div>';}
     return '<article class="order"><header><h3>'+esc(o.id)+' · '+esc(o.name)+'</h3><span>'+(late?'<span class="chip warn" style="margin-right:6px">Sin responder</span>':'')+'<span class="chip '+st[0]+'">'+st[1]+'</span></span></header>'+
-     '<div class="help">'+ago(o.ts)+' ('+d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'})+') · '+(o.delivery==='envio'?'Envío a '+esc(o.address||'-'):'Retiro')+(o.sample?' · ejemplo':'')+'</div>'+
-     '<ul>'+o.items.map(function(i){return '<li>'+i.qty+' x '+esc(i.name)+' ('+money(i.price*i.qty)+')</li>';}).join('')+'</ul>'+(o.note?'<div class="help">Nota: '+esc(o.note)+'</div>':'')+(o.gift?'<div class="gift-tag"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg> Para regalo'+(o.giftMsg?' · Tarjeta: “'+esc(o.giftMsg)+'”':'')+'</div>':'')+foot+'</article>';
+     '<div class="help">'+ago(o.ts)+' ('+d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'})+') · '+(o.delivery==='envio'?'Envío a '+esc(o.address||'-'):'Retiro')+(o.sample?' · ejemplo':'')+(o.email?' · <span title="Cuenta del cliente">'+esc(o.email)+'</span>':'')+'</div>'+
+     '<ul>'+o.items.map(function(i){return '<li>'+i.qty+' x '+esc(i.name)+' ('+money(i.price*i.qty)+')</li>';}).join('')+'</ul>'+(o.note?'<div class="help">Nota: '+esc(o.note)+'</div>':'')+evList(o)+(o.gift?'<div class="gift-tag"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg> Para regalo'+(o.giftMsg?' · Tarjeta: “'+esc(o.giftMsg)+'”':'')+'</div>':'')+foot+'</article>';
   }).join('')+'</div>';}
   $('#v-pedidos').innerHTML=h;
 }
@@ -1072,7 +1098,7 @@ function resizeImg(file,cb){
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',function(e){
-  var t=e.target.closest('button,a,[data-cat]'); if(!t)return;
+  var t=e.target.closest('button,a,[data-cat],[data-ab],[data-cu]'); if(!t)return;
   if(t.dataset.cat&&t.closest('#pills')){setFilter(t.dataset.cat,false);return;}
   if(t.dataset.cat){e.preventDefault();setFilter(t.dataset.cat,true);return;}
   if(t.dataset.add){add(t.dataset.add);return;}
@@ -1113,6 +1139,14 @@ document.addEventListener('click',function(e){
   if(t.id==='accBtn'||t.id==='toAdmin'||(t.id==='hdrAcc'&&!me)){openAuth();return;}
   if(t.id==='hdrAcc'&&me){$('#outBtn').click();return;}
   if(t.id==='outBtn'){api('/api/auth/logout',{}).then(function(){me=null;loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
+  if(t.id==='hdrOrders'){openMyOrders();return;}
+  if(t.id==='myClose'){$('#myModal').classList.remove('on');return;}
+  if(t.dataset.ap){anPeriod=t.dataset.ap;anSel=null;renderAnalytics();return;}
+  if(t.dataset.ab!==undefined&&t.closest('#v-analitica')){anSel=+t.dataset.ab;renderAnalytics();return;}
+  if(t.id==='anRefresh'){anData=null;renderAnalytics(true);return;}
+  if(t.dataset.csv){exportCsv(t.dataset.csv);return;}
+  if(t.dataset.cu){toggleCustomer(+t.dataset.cu);return;}
+  if(t.id==='cuRefresh'){cuData=null;renderCustomers();return;}
   if(t.id==='aCancel'){pendingCheckout=false;closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
   if(t.id==='cbOpen'){openCart();return;}
@@ -1124,8 +1158,8 @@ document.addEventListener('click',function(e){
   if(t.dataset.ocn){cancelling=null;renderOrders();return;}
   if(t.dataset.ocy){var oc=orders.filter(function(x){return x.id===t.dataset.ocy;})[0];
     oc.items.forEach(function(i){var pp=byId(i.id);if(pp)setStock(pp,pp.stock+i.qty,'Cancelación '+oc.id);});
-    oc.status='cancelado';cancelling=null;save();renderAdmin();toast('Pedido cancelado y stock devuelto');return;}
-  if(t.dataset.pay){var op=orders.filter(function(x){return x.id===t.dataset.pay;})[0];op.paid=!op.paid;save();renderOrders();toast(op.paid?'Marcado como cobrado':'Marcado por cobrar');return;}
+    oc.status='cancelado';addEv(oc,'Cancelado');cancelling=null;save();renderAdmin();toast('Pedido cancelado y stock devuelto');return;}
+  if(t.dataset.pay){var op=orders.filter(function(x){return x.id===t.dataset.pay;})[0];op.paid=!op.paid;addEv(op,op.paid?'Marcado como cobrado':'Marcado por cobrar');save();renderOrders();toast(op.paid?'Marcado como cobrado':'Marcado por cobrar');return;}
   if(t.dataset.rs){var pr=t.dataset.rs.split('|'),rp=byId(pr[0]);setStock(rp,rp.stock+(+pr[1]),'Reposición');save();renderAdmin();toast('+'+pr[1]+' unidades: '+rp.name);return;}
   if(t.dataset.pubon){var pn=byId(t.dataset.pubon);pn.pub=true;save();renderAdmin();toast('Publicado en la tienda');return;}
   if(t.dataset.bulk){var on=t.dataset.bulk==='on';if(t.dataset.bulk!=='clear'){var c=0;Object.keys(selected).forEach(function(k){var q2=byId(k);if(selected[k]&&q2){if(on&&!q2.img)return;q2.pub=on;c++;}});save();toast(on?'Publicados (los que tienen foto)':'Ocultos de la tienda');}selected={};renderInv();return;}
@@ -1135,7 +1169,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.del){var p2=byId(t.dataset.del);if(p2&&confirm_inline(p2)){} return;}
   if(t.dataset.sd||t.dataset.si){var id=t.dataset.sd||t.dataset.si,pp=byId(id);setStock(pp,pp.stock+(t.dataset.si?1:-1),'Ajuste manual');save();renderAdmin();return;}
   if(t.dataset.pub){var q=byId(t.dataset.pub);if(!q.pub&&!q.img){toast('Agrega una foto para publicarlo');openModal(q.id);return;}q.pub=!q.pub;save();renderAdmin();toast(q.pub?'Publicado en la tienda':'Oculto de la tienda');return;}
-  if(t.dataset.ost){var o2=orders.filter(function(x){return x.id===t.dataset.ost;})[0];o2.status=t.dataset.to;save();renderAdmin();toast(o2.id+': '+STATUS[o2.status][1]);return;}
+  if(t.dataset.ost){var o2=orders.filter(function(x){return x.id===t.dataset.ost;})[0];o2.status=t.dataset.to;addEv(o2,{confirmado:'Confirmado',entregado:'Entregado',nuevo:'Vuelto a por confirmar'}[o2.status]);save();renderAdmin();toast(o2.id+': '+STATUS[o2.status][1]);return;}
   if(t.id==='mCancel'){closeModal();return;}
   if(t.id==='confirmDel'){products=products.filter(function(x){return x.id!==t.dataset.id;});delete cart[t.dataset.id];save();closeModal();renderAdmin();toast('Producto eliminado');return;}
 });
@@ -1168,6 +1202,7 @@ document.addEventListener('input',function(e){
   else if(t.id==='fNote'){form.note=t.value;syncWA();}
   else if(t.id==='fGiftMsg'){form.giftMsg=t.value.slice(0,150);$('#giftCount').textContent=form.giftMsg.length+'/150';syncWA();}
   else if(t.id==='q'){query=t.value.trim().toLowerCase();anim=false;renderGrid();anim=true;}
+  else if(t.id==='cuQ'){cuQ=t.value.trim().toLowerCase();drawCustomers();}
   else if(t.id==='invQ'){invQ=t.value.trim().toLowerCase();drawInvTable();}
 });
 document.addEventListener('change',function(e){
@@ -1209,6 +1244,129 @@ $('#pform').addEventListener('submit',function(e){
 })();
 window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
 
+
+/* ---------- historial de pedidos ---------- */
+function addEv(o,what){if(!what)return;(o.events=o.events||[]).push({ts:Date.now(),what:what});}
+function fdt(ts){var d=new Date(ts);return d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+' '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'});}
+function evList(o){var e=o.events||[];if(!e.length)return '';
+  return '<details class="evs"><summary>Historial ('+e.length+')</summary><ol>'+e.map(function(x){return '<li><b>'+esc(x.what)+'</b><small>'+fdt(x.ts)+'</small></li>';}).join('')+'</ol></details>';}
+
+/* ---------- analítica ---------- */
+var anPeriod='dia', anSel=null, anData=null, anLoading=false;
+var EC=18000000; // Ecuador UTC-5
+function dkey(t){return new Date(t-EC).toISOString().slice(0,10);}
+function pad2(n){return (n<10?'0':'')+n;}
+function buckets(){
+  var now=Date.now(), out=[], i, d;
+  var today=new Date(dkey(now)+'T00:00:00Z');
+  if(anPeriod==='dia'){for(i=13;i>=0;i--){d=new Date(today);d.setUTCDate(d.getUTCDate()-i);var k=d.toISOString().slice(0,10);
+    out.push({from:k,to:k,label:d.toLocaleDateString('es-EC',{weekday:'short',day:'numeric',timeZone:'UTC'}),full:d.toLocaleDateString('es-EC',{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})});}}
+  else if(anPeriod==='semana'){var mon=new Date(today);mon.setUTCDate(mon.getUTCDate()-((mon.getUTCDay()+6)%7));
+    for(i=11;i>=0;i--){var a=new Date(mon);a.setUTCDate(a.getUTCDate()-7*i);var b=new Date(a);b.setUTCDate(b.getUTCDate()+6);
+      out.push({from:a.toISOString().slice(0,10),to:b.toISOString().slice(0,10),label:a.getUTCDate()+'/'+(a.getUTCMonth()+1),full:'Semana del '+a.toLocaleDateString('es-EC',{day:'numeric',month:'short',timeZone:'UTC'})+' al '+b.toLocaleDateString('es-EC',{day:'numeric',month:'short',timeZone:'UTC'})});}}
+  else if(anPeriod==='mes'){for(i=11;i>=0;i--){d=new Date(Date.UTC(today.getUTCFullYear(),today.getUTCMonth()-i,1));var e=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0));
+    out.push({from:d.toISOString().slice(0,10),to:e.toISOString().slice(0,10),label:d.toLocaleDateString('es-EC',{month:'short',timeZone:'UTC'}),full:d.toLocaleDateString('es-EC',{month:'long',year:'numeric',timeZone:'UTC'})});}}
+  else{var y0=today.getUTCFullYear(),ys=(anData.years||[]).map(function(y){return +y.y;});var first=Math.min.apply(null,ys.concat([y0-2]));
+    for(var y=first;y<=y0;y++)out.push({from:y+'-01-01',to:y+'-12-31',label:''+y,full:'Año '+y,year:''+y});}
+  return out;
+}
+function inB(k,b){return k>=b.from&&k<=b.to;}
+function sumB(b){var r={total:0,n:0,gifts:0,paid:0,units:0,signups:0};
+  if(b.year){(anData.years||[]).forEach(function(y){if(y.y===b.year){r.total=y.total;r.n=y.n;}});}
+  (anData.days||[]).forEach(function(d){if(inB(d.d,b)){if(!b.year){r.total+=d.total;r.n+=d.n;}r.gifts+=d.gifts||0;r.paid+=d.paid||0;}});
+  (anData.items||[]).forEach(function(i){if(inB(i.d,b))r.units+=i.qty;});
+  (anData.signups||[]).forEach(function(x){if(inB(x.d,b))r.signups+=x.n;});
+  r.total=Math.round(r.total*100)/100;return r;}
+function delta(a,b){if(!b)return a?'<span class="up">nuevo</span>':'';var p=Math.round((a-b)/b*100);return '<span class="'+(p>=0?'up':'dn')+'">'+(p>=0?'▲ ':'▼ ')+Math.abs(p)+'% vs. anterior</span>';}
+function renderAnalytics(force){
+  var el=$('#v-analitica');
+  if(!anData){if(!anLoading){anLoading=true;el.innerHTML='<h1>Analítica</h1><p class="sub">Cargando ventas…</p>';
+    api('/api/admin/analytics').then(function(r){anLoading=false;if(r&&r.ok){anData=r;if(view==='analitica')renderAnalytics();}else el.innerHTML='<h1>Analítica</h1><div class="empty"><strong>No se pudo cargar</strong>'+esc((r&&r.error)||'')+'</div>';});}return;}
+  var B=buckets(), S=B.map(sumB), sel=anSel==null||anSel>=B.length?B.length-1:anSel, cur=S[sel], prev=S[sel-1]||null;
+  var P=[['dia','Día'],['semana','Semana'],['mes','Mes'],['anio','Año']];
+  var tk=cur.n?cur.total/cur.n:0, ptk=prev&&prev.n?prev.total/prev.n:0;
+  var h='<h1>Analítica</h1><p class="sub">Cómo van tus ventas. Toca una barra para ver ese período. No incluye pedidos cancelados.</p>'+
+   '<div class="bar" style="margin-bottom:18px"><div class="tabs" style="margin:0" role="group" aria-label="Período">'+P.map(function(p){return '<button class="tab" data-ap="'+p[0]+'" aria-pressed="'+(anPeriod===p[0])+'">'+p[1]+'</button>';}).join('')+'</div>'+
+   '<div class="grp"><small class="help">Actualizado '+ago(anData.at)+'</small><button class="btn btn-ghost btn-sm" id="anRefresh">Actualizar</button></div></div>'+
+   '<h2 class="an-title">'+esc(B[sel].full.charAt(0).toUpperCase()+B[sel].full.slice(1))+'</h2>'+
+   '<div class="kpis"><div class="kpi"><small>Ventas</small><b>'+money(cur.total)+'</b>'+(prev?delta(cur.total,prev.total):'')+'</div>'+
+   '<div class="kpi"><small>Pedidos</small><b>'+cur.n+'</b>'+(prev?delta(cur.n,prev.n):'')+'</div>'+
+   '<div class="kpi"><small>Ticket promedio</small><b>'+money(tk)+'</b>'+(prev?delta(tk,ptk):'')+'</div>'+
+   '<div class="kpi"><small>Unidades vendidas</small><b>'+cur.units+'</b>'+(prev?delta(cur.units,prev.units):'')+'</div></div>';
+  // gráfico de barras
+  var max=Math.max.apply(null,S.map(function(x){return x.total;}).concat([1])), W=720, H=230, pad=28, bw=(W-pad)/B.length;
+  var g='<svg viewBox="0 0 '+W+' '+(H+34)+'" class="chart" role="img" aria-label="Ventas por período">';
+  [0,.5,1].forEach(function(f){var y=H-f*(H-20);g+='<line x1="'+pad+'" x2="'+W+'" y1="'+y+'" y2="'+y+'" class="gl"/><text x="0" y="'+(y+4)+'" class="ax">'+(f?'$'+Math.round(max*f):'$0')+'</text>';});
+  S.forEach(function(x,i){var bh=x.total?Math.max(3,(x.total/max)*(H-20)):0, xx=pad+i*bw+bw*.18, w=bw*.64;
+    g+='<g data-ab="'+i+'" class="bg'+(i===sel?' on':'')+'" tabindex="0" role="button" aria-label="'+esc(B[i].full)+': '+money(x.total)+'"><rect x="'+(pad+i*bw)+'" y="0" width="'+bw+'" height="'+H+'" class="hit"/>'+
+      '<rect x="'+xx+'" y="'+(H-bh)+'" width="'+w+'" height="'+bh+'" rx="4" class="b"/>'+(x.total&&(i===sel||B.length<=12)?'<text x="'+(xx+w/2)+'" y="'+(H-bh-6)+'" class="v">'+(x.total>=1000?'$'+(x.total/1000).toFixed(1)+'k':'$'+Math.round(x.total))+'</text>':'')+
+      '<text x="'+(xx+w/2)+'" y="'+(H+18)+'" class="lb">'+esc(B[i].label)+'</text><title>'+esc(B[i].full)+': '+money(x.total)+' · '+x.n+' pedidos</title></g>';});
+  h+='<div class="panel chart-wrap">'+g+'</svg></div>';
+  // top productos y categorías del período
+  var prod={}, cats={}, b=B[sel];
+  (anData.items||[]).forEach(function(i){if(!inB(i.d,b))return;var k=i.name;prod[k]=prod[k]||{q:0,a:0};prod[k].q+=i.qty;prod[k].a+=i.amount;var c=i.cat||'otros';cats[c]=(cats[c]||0)+i.amount;});
+  var tp=Object.keys(prod).sort(function(a,c){return prod[c].a-prod[a].a;}).slice(0,6);
+  var tc=Object.keys(cats).sort(function(a,c){return cats[c]-cats[a];}), cmax=Math.max.apply(null,tc.map(function(k){return cats[k];}).concat([1]));
+  h+='<div class="an-grid"><div class="panel"><h2>Lo más vendido</h2>'+(tp.length?tp.map(function(k,i){return '<div class="row-simple"><div class="l"><span class="rk">'+(i+1)+'</span><div><b>'+esc(k)+'</b><small>'+prod[k].q+' uds.</small></div></div><b>'+money(prod[k].a)+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div>'+
+   '<div class="panel"><h2>Por categoría</h2>'+(tc.length?tc.map(function(k){return '<div class="cbar"><span>'+esc(catName(k))+'</span><div><i style="width:'+Math.round(cats[k]/cmax*100)+'%"></i></div><b>'+money(cats[k])+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div></div>'+
+   '<div class="kpis kpis3"><div class="kpi"><small>Cobrado</small><b>'+money(cur.paid)+'</b></div><div class="kpi"><small>Pedidos para regalo</small><b>'+cur.gifts+'</b></div><div class="kpi"><small>Clientes nuevos</small><b>'+cur.signups+'</b></div></div>'+
+   '<button class="lnk" data-csv="days" style="padding-left:0">Descargar ventas por día en Excel (CSV)</button>';
+  el.innerHTML=h;
+}
+
+/* ---------- clientes ---------- */
+var cuData=null, cuQ='', cuOpen={}, cuOrders={};
+function renderCustomers(){
+  var el=$('#v-clientes');
+  if(!cuData){el.innerHTML='<h1>Clientes</h1><p class="sub">Cargando…</p>';api('/api/admin/customers').then(function(r){if(r&&r.ok){cuData=r.customers;if(view==='clientes')renderCustomers();}});return;}
+  var buyers=cuData.filter(function(c){return c.orders>0;}), rec=cuData.filter(function(c){return c.orders>1;});
+  var spent=buyers.reduce(function(t,c){return t+c.spent;},0);
+  el.innerHTML='<h1>Clientes</h1><p class="sub">Quién compra en tu tienda. Toca un cliente para ver su historial de pedidos.</p>'+
+   '<div class="kpis"><div class="kpi"><small>Cuentas creadas</small><b>'+cuData.length+'</b></div><div class="kpi"><small>Ya compraron</small><b>'+buyers.length+'</b></div><div class="kpi"><small>Compran de nuevo</small><b>'+rec.length+'</b></div><div class="kpi"><small>Gasto promedio</small><b>'+money(buyers.length?spent/buyers.length:0)+'</b></div></div>'+
+   '<div class="bar"><div class="grp"><input class="field" id="cuQ" style="width:260px" type="search" placeholder="Buscar nombre o correo" value="'+esc(cuQ)+'" aria-label="Buscar cliente"></div><div class="grp"><button class="lnk" data-csv="customers">Descargar en Excel (CSV)</button><button class="btn btn-ghost btn-sm" id="cuRefresh">Actualizar</button></div></div><div id="cuList"></div>';
+  drawCustomers();
+}
+function drawCustomers(){
+  var l=cuData.filter(function(c){return !cuQ||(c.name+' '+c.email).toLowerCase().indexOf(cuQ)>-1;});
+  if(!l.length){$('#cuList').innerHTML='<div class="empty"><strong>'+(cuData.length?'Sin resultados':'Aún no hay clientes')+'</strong>'+(cuData.length?'Prueba con otro nombre o correo.':'Aparecerán aquí cuando creen su cuenta.')+'</div>';return;}
+  $('#cuList').innerHTML='<div class="cus">'+l.map(function(c){
+    var tag=c.orders>1?'<span class="chip att">Recurrente</span>':c.orders?'':'<span class="chip">Sin compras</span>';
+    return '<div class="cu"><button class="cu-h" data-cu="'+c.id+'" aria-expanded="'+!!cuOpen[c.id]+'"><span class="av">'+esc((c.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="cu-n"><b>'+esc(c.name)+'</b><small>'+esc(c.email)+(c.google?' · Google':'')+'</small></span>'+tag+
+      '<span class="cu-s"><b>'+money(c.spent)+'</b><small>'+c.orders+' pedido'+(c.orders===1?'':'s')+(c.last?' · último '+ago(c.last):'')+'</small></span></button>'+
+      (cuOpen[c.id]?'<div class="cu-b">'+(cuOrders[c.id]?(cuOrders[c.id].length?cuOrders[c.id].slice(0,10).map(function(o){var st=STATUS[o.status]||STATUS.nuevo;return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+'</b><small>'+fdt(o.ts)+' · '+o.items.map(function(i){return i.qty+'× '+esc(i.name);}).join(', ')+(o.gift?' · regalo':'')+'</small></div></div><div class="chips"><span class="chip '+st[0]+'">'+st[1]+'</span><b>'+money(o.total)+'</b></div></div>';}).join('')+(cuOrders[c.id].length>10?'<p class="help">Mostrando los 10 más recientes de '+cuOrders[c.id].length+'. El detalle completo está en Pedidos o en el CSV.</p>':''):'<p class="sub" style="margin:0">Aún no ha hecho pedidos. Cliente desde '+fdt(c.created_at)+'.</p>'):'<p class="sub" style="margin:0">Cargando…</p>')+'</div>':'')+'</div>';
+  }).join('')+'</div>';
+}
+function toggleCustomer(id){cuOpen[id]=!cuOpen[id];drawCustomers();
+  if(cuOpen[id]&&!cuOrders[id])api('/api/admin/customers/'+id).then(function(r){cuOrders[id]=(r&&r.orders)||[];drawCustomers();});}
+
+/* ---------- exportar CSV (abre en Excel) ---------- */
+function exportCsv(kind){
+  var rows, name;
+  function go(){var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(';');}).join('\n');
+    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+dkey(Date.now())+'.csv';document.body.appendChild(a);a.click();a.remove();}
+  if(kind==='orders'){name='velora-pedidos';rows=[['Pedido','Fecha','Cliente','Correo','Entrega','Direccion','Estado','Cobrado','Regalo','Mensaje tarjeta','Productos','Total']].concat(orders.map(function(o){
+    return [o.id,fdt(o.ts),o.name,o.email||'',o.delivery==='envio'?'Envio':'Retiro',o.address||'',(STATUS[o.status]||[])[1],o.paid?'Si':'No',o.gift?'Si':'No',o.giftMsg||'',o.items.map(function(i){return i.qty+' x '+i.name;}).join(' | '),String(o.total).replace('.',',')];}));go();}
+  else if(kind==='days'){name='velora-ventas-por-dia';rows=[['Fecha','Pedidos','Ventas','Cobrado','Regalos']].concat((anData.days||[]).map(function(d){return [d.d,d.n,String(d.total).replace('.',','),String(d.paid).replace('.',','),d.gifts];}));go();}
+  else if(kind==='customers'){name='velora-clientes';rows=[['Nombre','Correo','Cliente desde','Pedidos','Gastado','Ultimo pedido']].concat(cuData.map(function(c){return [c.name,c.email,fdt(c.created_at),c.orders,String(c.spent).replace('.',','),c.last?fdt(c.last):''];}));go();}
+}
+
+/* ---------- mis pedidos (cliente) ---------- */
+var MYST={nuevo:'Recibido, por confirmar',confirmado:'Confirmado, en preparación',entregado:'Entregado',cancelado:'Cancelado'};
+function openMyOrders(){
+  $('#myModal').classList.add('on');$('#myBody').innerHTML='<p class="sub">Cargando…</p>';
+  api('/api/my-orders').then(function(r){
+    if(!r||!r.ok){$('#myBody').innerHTML='<p class="sub">'+esc((r&&r.error)||'No se pudo cargar.')+'</p>';return;}
+    if(!r.orders.length){$('#myBody').innerHTML='<div class="empty"><strong>Aún no tienes pedidos</strong>Cuando envíes tu carrito aparecerá aquí con su estado.</div>';return;}
+    $('#myBody').innerHTML=r.orders.map(function(o){
+      var steps=['nuevo','confirmado','entregado'], k=steps.indexOf(o.status);
+      var track=o.status==='cancelado'?'<p class="help" style="color:#B3261E">Este pedido fue cancelado.</p>':'<ol class="track">'+['Recibido','Confirmado','Entregado'].map(function(t,i){return '<li class="'+(i<=k?'done':'')+'">'+t+'</li>';}).join('')+'</ol>';
+      return '<article class="order my"><header><h3>'+esc(o.id)+'</h3><span class="chip '+(STATUS[o.status]||STATUS.nuevo)[0]+'">'+MYST[o.status]+'</span></header>'+
+        '<div class="help">'+fdt(o.ts)+' · '+(o.delivery==='envio'?'Envío':'Retiro')+(o.gift?' · Para regalo':'')+'</div>'+track+
+        '<ul>'+o.items.map(function(i){return '<li>'+i.qty+' x '+esc(i.name)+' ('+money(i.price*i.qty)+')</li>';}).join('')+'</ul>'+
+        '<div class="ft"><b style="font-family:var(--font-d);font-size:20px">'+money(o.total)+'</b><a class="lnk" target="_blank" rel="noopener" href="https://wa.me/'+settings.wa+'?text='+encodeURIComponent('Hola Velora, consulto por mi pedido '+o.id)+'">Preguntar por WhatsApp</a></div></article>';
+    }).join('');
+  });
+}
 /* ---------- sesión, datos y acceso ---------- */
 var authMode='login',authReason='',pendingCheckout=false;
 function loadCatalog(){return api('/api/catalog').then(function(r){
@@ -1220,7 +1378,7 @@ function loadAdmin(){return api('/api/admin/state').then(function(r){
   return false;
 });}
 function syncWho(){
-  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',isAdmin());
+  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',isAdmin());$('#hdrOrders').classList.toggle('hidden',!me||isAdmin());
   $('#accBtn').classList.toggle('hidden',!!me);$('#adminSeg').classList.toggle('hidden',!isAdmin());$('#outBtn').classList.toggle('hidden',!me);
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }

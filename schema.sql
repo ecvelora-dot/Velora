@@ -80,3 +80,11 @@ CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
 CREATE INDEX IF NOT EXISTS idx_attempts_ts ON login_attempts(ts);
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_nonce ON orders(nonce);
+CREATE TABLE IF NOT EXISTS order_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id TEXT NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+  ts INTEGER NOT NULL,
+  what TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_events_order ON order_events(order_id);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
