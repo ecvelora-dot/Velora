@@ -2,7 +2,7 @@
 
 ## 1. Revisar antes de subir
 
-Esta versión es una demostración sin inicio de sesión: la vista de Administración queda abierta para cualquiera que tenga el enlace. No la publiques con datos reales ni la compartas como tienda en producción. Para una versión con cuentas separadas, usa la etiqueta `con-login` o conecta una base de datos (ver [LIMITACIONES.md](LIMITACIONES.md)).
+Esta versión es una demostración sin inicio de sesión: la vista de Administración queda abierta para cualquiera que tenga el enlace. No la publiques con datos reales ni la compartas como tienda en producción. Para una versión con cuentas separadas, usa el commit `33dfe1f` o conecta una base de datos (ver [LIMITACIONES.md](LIMITACIONES.md)).
 
 ## 3. Crear el repositorio en GitHub
 

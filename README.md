@@ -14,13 +14,13 @@ Tienda en línea de joyas de acero inoxidable con panel de administración. Es u
 
 **Cambio de vista**
 - Arriba a la derecha hay dos botones, **Tienda** y **Administración**, para pasar de una vista a otra. Es la versión de demostración: no tiene inicio de sesión.
-- La versión con login (cliente y administración por separado, y Google) está guardada en la etiqueta de Git `con-login`.
+- La versión con login (cliente y administración por separado, y Google) está guardada en el commit `33dfe1f` del historial de Git.
 
 ## Estructura
 
 ```
 index.html                  Sitio completo (tienda + panel)
-tools/generar-hash.js       Solo para la versión con login (etiqueta con-login)
+tools/generar-hash.js       Solo para la versión con login (commit 33dfe1f)
 docs/plantilla-pages.yml    Flujo opcional de GitHub Actions para publicar solo index.html
 docs/DESPLIEGUE.md          Cómo subirlo a GitHub y publicarlo
 docs/CONFIGURACION.md       Administrador, Google, WhatsApp y datos de la tienda

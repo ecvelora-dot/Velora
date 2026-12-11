@@ -1,6 +1,6 @@
 # Configuración
 
-> Las secciones "Cuenta de administración" e "Ingreso con Google" aplican solo a la versión con login, guardada en la etiqueta de Git `con-login`. La versión actual no tiene inicio de sesión.
+> Las secciones "Cuenta de administración" e "Ingreso con Google" aplican solo a la versión con login, guardada en el commit `33dfe1f` del historial de Git. La versión actual no tiene inicio de sesión.
 
 ## Cuenta de administración
 
