@@ -57,6 +57,10 @@ html{scrollbar-color:#C9A66B transparent}
 .demobar .hidebar{border:0;background:none;color:var(--soft);min-height:44px;padding:10px;font-size:14px;text-decoration:underline}
 .demobar .hidebar:hover{color:var(--ink)}
 body.nobar .demobar{display:none}
+.hdr-act{display:flex;align-items:center;gap:8px}
+@media (max-width:600px){.hdr-act{gap:6px}.hdr-act .btn{padding:9px 12px;font-size:13px;gap:6px}}
+@media (max-width:370px){.hdr-act .btn{padding:8px 9px;font-size:12px}.hdr-act .cart-btn .ic{display:none}}
+
 body{--bar:60px}body.nobar{--bar:0px}
 .seg{display:flex;border:1px solid var(--line);border-radius:var(--r-pill);padding:3px}
 .seg button{border:0;background:transparent;color:var(--ink);padding:10px 18px;min-height:44px;border-radius:var(--r-pill);font-size:14px;font-weight:500;transition:background .25s var(--ease)}
@@ -490,7 +494,7 @@ td .low{margin-left:6px}
 
 </style>
 </head>
-<body>
+<body class="nobar">
 
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-bag" viewBox="0 0 24 24"><path d="M5 8h14l-1 12H6z"/><path d="M9 8V6.5a3 3 0 016 0V8"/></symbol>
@@ -506,7 +510,7 @@ td .low{margin-left:6px}
 </svg>
 
 <div class="demobar dk"><div class="wrap">
-  <span id="whoami">Vista de la tienda</span>
+  <span id="whoami"></span>
   <div class="rt">
     <div class="seg hidden" id="adminSeg" role="group" aria-label="Cambiar vista">
       <button id="segShop" aria-pressed="true">Tienda</button>
@@ -527,7 +531,7 @@ td .low{margin-left:6px}
       <a href="#preguntas">Preguntas</a>
       <a href="#" id="navWA" target="_blank" rel="noopener">Contáctanos</a>
     </nav>
-    <button class="btn btn-ghost btn-sm cart-btn" id="openCart"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Carrito <span class="cart-count" id="cartCount">0</span></button>
+    <div class="hdr-act"><button class="btn btn-ghost btn-sm" id="hdrAcc">Ingresar</button><button class="btn btn-ghost btn-sm cart-btn" id="openCart"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg>Carrito <span class="cart-count" id="cartCount">0</span></button></div>
   </div></header>
 
   <main id="tienda">
@@ -1096,7 +1100,8 @@ document.addEventListener('click',function(e){
   if(t.id==='closeCart'){closeCart();return;}
   if(t.id==='segShop'||t.id==='backShop'||t.id==='adminLogo'){e.preventDefault();setView('tienda');return;}
   if(t.id==='segAdmin'){if(isAdmin())setView(view==='tienda'?'panel':view);return;}
-  if(t.id==='accBtn'||t.id==='toAdmin'){openAuth();return;}
+  if(t.id==='accBtn'||t.id==='toAdmin'||(t.id==='hdrAcc'&&!me)){openAuth();return;}
+  if(t.id==='hdrAcc'&&me){$('#outBtn').click();return;}
   if(t.id==='outBtn'){api('/api/auth/logout',{}).then(function(){me=null;loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
   if(t.id==='aCancel'){closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
@@ -1203,7 +1208,7 @@ function loadAdmin(){return api('/api/admin/state').then(function(r){
   return false;
 });}
 function syncWho(){
-  $('#whoami').textContent=me?(isAdmin()?'Administración · '+me.email:'Hola, '+me.name):'Vista de la tienda';
+  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',isAdmin());
   $('#accBtn').classList.toggle('hidden',!!me);$('#adminSeg').classList.toggle('hidden',!isAdmin());$('#outBtn').classList.toggle('hidden',!me);
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }
