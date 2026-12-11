@@ -62,6 +62,9 @@ body.nobar .demobar{display:none}
 .gift-box .lb{margin-top:10px}
 .gift-tag{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:4px 10px;border-radius:999px;background:#F6E7D3;color:#6B4423;font-size:13px}
 .gift-tag .ic{width:15px;height:15px}
+.sync{font-size:12px;color:var(--soft);margin:2px 0 14px;display:inline-flex;align-items:center;gap:6px}.sync::before{content:'';width:8px;height:8px;border-radius:50%;background:#2E7D32}.sync.on::before{background:var(--accent)}.sync.err{color:#B3261E}.sync.err::before{background:#B3261E}
+.pwf h3{font-size:18px;margin:0 0 10px}.pwf .two{margin-bottom:8px}
+.cu-act{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-bottom:6px}.temp{background:var(--accent-tint);padding:6px 12px;border-radius:10px;font-size:14px}
 .evs{margin-top:8px;font-size:14px}.evs summary{cursor:pointer;color:var(--soft);min-height:32px;display:inline-flex;align-items:center}
 .evs ol{list-style:none;margin:6px 0 0;padding:0 0 0 14px;border-left:2px solid var(--line)}.evs li{display:flex;gap:10px;align-items:baseline;padding:3px 0}.evs li small{color:var(--soft)}
 .an-title{font-size:24px;margin:0 0 14px}
@@ -673,6 +676,7 @@ td .low{margin-left:6px}
     <aside class="side">
       <a class="logo" href="#tienda" id="adminLogo">Velora</a>
       <small>Panel de administración</small>
+      <span class="sync" id="syncState" role="status">Todo guardado</span>
       <button class="nav" data-view="panel" aria-current="page">Hoy</button>
       <button class="nav" data-view="pedidos">Pedidos <span class="low" id="newOrders" style="margin-left:6px">0</span></button>
       <button class="nav" data-view="analitica">Analítica</button>
@@ -709,7 +713,7 @@ td .low{margin-left:6px}
 
 <!-- modal producto -->
 <div class="modal" id="myModal" role="dialog" aria-modal="true" aria-labelledby="myTitle">
-  <div class="sheet" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="myTitle">Mis pedidos</h2><button class="btn btn-ghost btn-sm" id="myClose">Cerrar</button></div><div id="myBody"></div></div>
+  <div class="sheet" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="myTitle">Mis pedidos</h2><button class="btn btn-ghost btn-sm" id="myClose">Cerrar</button></div><div id="myBody"></div><div class="panel" style="margin-top:16px" id="myPw"></div></div>
 </div>
 <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <form class="sheet" id="aform" novalidate>
@@ -726,6 +730,7 @@ td .low{margin-left:6px}
       <button class="btn btn-primary" type="submit" id="aGo">Entrar</button>
       <button class="btn btn-ghost" type="button" id="aCancel">Cancelar</button>
     </div>
+    <p class="help" style="margin-top:6px"><a id="aForgot" href="#" target="_blank" rel="noopener">¿Olvidaste tu contraseña? Escríbenos por WhatsApp</a></p>
     <p class="help" style="margin-top:12px"><button type="button" id="aSwap" style="background:none;border:0;padding:0;text-decoration:underline;color:inherit;font:inherit">Crear cuenta</button></p>
   </form>
 </div>
@@ -794,26 +799,51 @@ var cart={}; var filter='todo'; var query=''; var invCat='todo'; var invQ='';
 var editing=null, newImg=null, view='tienda';
 function isAdmin(){return !!(me&&me.role==='admin');}
 function mkSnap(){snap.products={};products.forEach(function(p){snap.products[p.id]=JSON.stringify(p);});snap.orders={};orders.forEach(function(o){snap.orders[o.id]=o.status+'|'+(o.paid?1:0);});snap.settings=JSON.stringify(settings);snap.moves=moves.length?moves[0].ts+'|'+moves.length:'';}
-var syncing=false,syncAgain=false;
-function save(){
-  if(!isAdmin())return;
-  var body={products:[],deleted:[],orders:[],settings:null,moves:[]};
+var syncing=false,syncAgain=false,pendingMoves=[],afterSync=null;
+function diffBody(){
+  var body={products:[],deleted:[],orders:[],settings:null,moves:pendingMoves.slice()};
   products.forEach(function(p){var o=snap.products[p.id];if(o!==JSON.stringify(p)){var q=Object.assign({},p);if(o)q._base=JSON.parse(o).stock;body.products.push(q);}});
   var ids={};products.forEach(function(p){ids[p.id]=1;});
   Object.keys(snap.products).forEach(function(id){if(!ids[id])body.deleted.push(id);});
   orders.forEach(function(o){if(snap.orders[o.id]!==o.status+'|'+(o.paid?1:0))body.orders.push({id:o.id,status:o.status,paid:o.paid});});
-  if(snap.settings!==JSON.stringify(settings))body.settings=settings;
-  var known=snap.moves?parseInt(snap.moves.split('|')[1],10):0;
-  var fresh=moves.length-known; if(fresh>0)body.moves=moves.slice(0,Math.min(fresh,100)).reverse();
-  if(!body.products.length&&!body.deleted.length&&!body.orders.length&&!body.settings&&!body.moves.length)return;
-  if(syncing){syncAgain=true;return;}
-  syncing=true;
-  api('/api/admin/sync',body).then(function(r){syncing=false;if(r&&r.ok){mkSnap();}else{toast((r&&r.error)||'No se pudo guardar. Revisa tu conexión.');}if(syncAgain){syncAgain=false;save();}});
+  if(snap.settings!==JSON.stringify(settings))body.settings=JSON.parse(JSON.stringify(settings));
+  return body;
 }
+function hasPending(){var b=diffBody();return !!(b.products.length||b.deleted.length||b.orders.length||b.settings||b.moves.length);}
+function save(){
+  if(!isAdmin())return;
+  if(syncing){syncAgain=true;return;}
+  var b=diffBody();
+  // lotes pequeños: el plan gratis limita las consultas por petición
+  var chunk={products:b.products.slice(0,10),deleted:b.deleted.slice(0,10),orders:b.orders.slice(0,6),settings:b.settings,moves:b.moves.slice(0,10)};
+  var more=b.products.length>10||b.deleted.length>10||b.orders.length>6||b.moves.length>10;
+  if(!chunk.products.length&&!chunk.deleted.length&&!chunk.orders.length&&!chunk.settings&&!chunk.moves.length)return;
+  syncing=true;setSync(true);
+  api('/api/admin/sync',chunk).then(function(r){
+    syncing=false;
+    if(r&&r.ok){
+      // se marca como guardado SOLO lo que se envió (lo editado mientras tanto se manda en el siguiente lote)
+      chunk.products.forEach(function(q){var c=Object.assign({},q);delete c._base;snap.products[q.id]=JSON.stringify(c);});
+      chunk.deleted.forEach(function(id){delete snap.products[id];});
+      chunk.orders.forEach(function(o){snap.orders[o.id]=o.status+'|'+(o.paid?1:0);});
+      if(chunk.settings)snap.settings=JSON.stringify(chunk.settings);
+      pendingMoves=pendingMoves.filter(function(m){return chunk.moves.indexOf(m)<0;});
+      if(more||syncAgain){syncAgain=false;save();}
+      else{setSync(false);if(afterSync){var f=afterSync;afterSync=null;f();}}
+    }else{syncAgain=false;setSync(false,true);if(r._status!==401)toast((r&&r.error)||'No se pudo guardar. Revisa tu conexión.');}
+  });
+}
+function setSync(on,err){var el=$('#syncState');if(!el)return;el.textContent=on?'Guardando…':err?'Sin guardar · reintenta':'Todo guardado';el.className='sync '+(on?'on':err?'err':'');}
+function clearAdminData(){orders=[];moves=[];pendingMoves=[];anData=null;cuData=null;cuOrders={};cuOpen={};snap={products:{},orders:{},settings:'',moves:0};}
+window.addEventListener('beforeunload',function(e){if(isAdmin()&&(syncing||hasPending())){e.preventDefault();e.returnValue='';}});
 function api(path,body){
   var o={method:body===undefined?'GET':'POST',credentials:'same-origin',headers:{}};
   if(body!==undefined){o.headers['content-type']='application/json';o.body=JSON.stringify(body);}
-  return fetch(path,o).then(function(r){return r.json().catch(function(){return {ok:false,error:'Respuesta no válida'};});}).catch(function(){return {ok:false,error:'Sin conexión con el servidor'};});
+  return fetch(path,o).then(function(r){return r.json().catch(function(){return {ok:false,error:'Respuesta no válida'};}).then(function(j){
+    j=j||{};j._status=r.status;
+    // la sesión venció en el servidor: se avisa y se vuelve a la tienda, sin dejar al usuario "trabado"
+    if(r.status===401&&me&&path.indexOf('/api/auth/')!==0){var wasAdmin=isAdmin();me=null;clearAdminData();syncWho();if(wasAdmin||view!=='tienda')setView('tienda');toast('Tu sesión venció. Vuelve a ingresar.');}
+    return j;});}).catch(function(){return {ok:false,error:'Sin conexión con el servidor. Revisa tu internet.'};});
 }
 function $(s,r){return (r||document).querySelector(s);} function $$(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));}
 function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
@@ -868,7 +898,7 @@ function layout(n,cols,allowFeat){
 function renderGrid(){_rg();revealGrid();}
 function _rg(){
   var list=products.filter(function(p){return p.pub && (filter==='todo'||p.cat===filter) && (!query||(p.name+' '+p.code).toLowerCase().indexOf(query)>-1);});
-  if(!list.length){$('#grid').innerHTML='<div class="empty"><strong>No encontramos productos</strong>Prueba con otra categoría o borra la búsqueda.</div>';return;}
+  if(!list.length){$('#grid').innerHTML=catState==='loading'?'<div class="empty"><strong>Cargando el catálogo…</strong>Un momento.</div>':catState==='error'?'<div class="empty"><strong>No pudimos cargar el catálogo</strong>Revisa tu conexión y recarga la página.</div>':'<div class="empty"><strong>No encontramos productos</strong>Prueba con otra categoría o borra la búsqueda.</div>';return;}
   var order=Object.keys(CATS), cols=colsNow();
   list.forEach(function(p){if(order.indexOf(p.cat)<0)order.push(p.cat);});
   $('#grid').innerHTML=order.map(function(c){
@@ -886,7 +916,10 @@ function setFilter(k,scroll){filter=k;renderPills();renderGrid();if(scroll){var 
 function cartCount(){var n=0;for(var k in cart)n+=cart[k];return n;}
 function cartTotal(){var t=0;for(var k in cart){var p=byId(k);if(p)t+=p.price*cart[k];}return t;}
 function add(id){var p=byId(id);if(!p)return;var cur=cart[id]||0;if(cur>=p.stock){toast('Solo hay '+p.stock+' en stock');return;}cart[id]=cur+1;updateCart();toast('Agregado al carrito');}
-function updateCart(){var cc=$('#cartCount'),prev=cc.textContent;cc.textContent=cartCount();if(String(cartCount())!==prev&&cartCount()>0){cc.classList.remove('bump');void cc.offsetWidth;cc.classList.add('bump');}if($('#drawer').classList.contains('on')&&!sent)renderCart();syncBar();}
+var cartReady=false;
+function saveCart(){if(!cartReady)return;try{localStorage.setItem('velora_cart',JSON.stringify(cart));}catch(e){}}
+function restoreCart(){try{var c=JSON.parse(localStorage.getItem('velora_cart')||'{}');Object.keys(c).forEach(function(k){var p=byId(k),q=Math.floor(+c[k]);if(p&&p.pub&&p.stock>0&&q>0)cart[k]=Math.min(q,p.stock);});}catch(e){}}
+function updateCart(){saveCart();var cc=$('#cartCount'),prev=cc.textContent;cc.textContent=cartCount();if(String(cartCount())!==prev&&cartCount()>0){cc.classList.remove('bump');void cc.offsetWidth;cc.classList.add('bump');}if($('#drawer').classList.contains('on')&&!sent)renderCart();syncBar();}
 function syncBar(){
   var n=cartCount(), drawerOn=$('#drawer').classList.contains('on');
   $('#cartBar').classList.toggle('hidden',view!=='tienda'||drawerOn);
@@ -934,7 +967,7 @@ var VIEWS=['panel','pedidos','inventario','ajustes','analitica','clientes'];
 var ordTab='nuevo', invFilter='todo', selected={}, cancelling=null, again=false, lastCat='anillos-mujer';
 var STATUS={nuevo:['new','Por confirmar'],confirmado:['att','Confirmado'],entregado:['','Entregado'],cancelado:['x','Cancelado']};
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);if(m<1)return 'ahora';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return 'hace '+d+(d===1?' día':' días');}
-function logMove(p,d,why){if(!d)return;moves.unshift({ts:Date.now(),name:p.name,d:d,why:why});moves=moves.slice(0,150);}
+function logMove(p,d,why){if(!d)return;var m={ts:Date.now(),name:p.name,d:d,why:why};moves.unshift(m);moves=moves.slice(0,150);pendingMoves.push(m);}
 function setStock(p,n,why){n=Math.max(0,Math.floor(+n)||0);var d=n-p.stock;if(d){p.stock=n;logMove(p,d,why);}}
 function phone(d){d=String(d||'');return d.length===12&&d.indexOf('593')===0?'+593 '+d.slice(3,5)+' '+d.slice(5,8)+' '+d.slice(8):'+'+d;}
 function phImg(p){return p.img?'<img src="'+p.img+'" alt="">':'<div class="nophoto">Sin foto</div>';}
@@ -1064,7 +1097,8 @@ function renderSettings(){
    '<label class="lb">Envíos y entregas<input class="field" name="ship" value="'+esc(s.ship)+'" placeholder="Ej: Envíos a todo el país, retiro en tienda"></label>'+
    '<label class="lb">Avisar de stock bajo desde<input class="field" name="low" type="number" min="0" step="1" value="'+s.low+'"><span class="help">Unidades o menos: aparece como "Poco" y en Por reponer.</span></label>'+
    '<label class="lb" style="grid-template-columns:auto 1fr;align-items:center;gap:10px;align-self:end;min-height:44px"><input type="checkbox" name="xmas" '+(s.xmas?'checked':'')+' style="accent-color:var(--accent);width:20px;height:20px"> Mostrar la banda de Navidad en la tienda</label>'+
-  '</div><div style="margin-top:20px"><button class="btn btn-primary" type="submit">Guardar cambios</button></div></form>';
+  '</div><div style="margin-top:20px"><button class="btn btn-primary" type="submit">Guardar cambios</button></div></form>'+
+  '<div class="panel">'+pwForm('pwAdmin')+'<p class="help" style="margin-top:10px">Al cambiarla se cierran tus otras sesiones abiertas.</p></div>';
 }
 function renderFooter(){
   var s=settings, wa='https://wa.me/'+s.wa;
@@ -1098,7 +1132,7 @@ function resizeImg(file,cb){
 
 /* ---------- eventos ---------- */
 document.addEventListener('click',function(e){
-  var t=e.target.closest('button,a,[data-cat],[data-ab],[data-cu]'); if(!t)return;
+  var t=e.target.closest('button,a,[data-cat],[data-ab],[data-cu],[data-rst]'); if(!t)return;
   if(t.dataset.cat&&t.closest('#pills')){setFilter(t.dataset.cat,false);return;}
   if(t.dataset.cat){e.preventDefault();setFilter(t.dataset.cat,true);return;}
   if(t.dataset.add){add(t.dataset.add);return;}
@@ -1121,12 +1155,12 @@ document.addEventListener('click',function(e){
     var win=window.open('about:blank','_blank'); // se abre ya, para que el navegador no lo bloquee
     api('/api/orders',{name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.gift?form.giftMsg.trim():'',items:items}).then(function(r){
       delete t.dataset.busy;
-      if(!r||!r.ok){if(win)win.close();toast((r&&r.error)||'No se pudo enviar el pedido');loadCatalog().then(function(){renderGrid();renderCart();});return;}
+      if(!r||!r.ok){if(win)win.close();if(r&&r._status===401){pendingCheckout=true;closeCart();openAuth('checkout');return;}toast((r&&r.error)||'No se pudo enviar el pedido');loadCatalog().then(function(){renderGrid();renderCart();});return;}
       var oid=r.order.id,url=waUrl(oid);
       var o={id:oid,paid:false,ts:r.order.ts,name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.giftMsg.trim(),status:'nuevo',total:r.order.total,
         items:ids.map(function(k){var p=byId(k);return {id:k,name:p.name,qty:cart[k],price:p.price};})};
       if(win)win.location.href=url;else location.href=url;
-      sent=o;cart={};form.gift=false;form.giftMsg='';$('#cartCount').textContent=0;
+      sent=o;cart={};saveCart();form.gift=false;form.giftMsg='';$('#cartCount').textContent=0;
       loadCatalog().then(function(){renderGrid();renderCart();});
     });
     return;
@@ -1138,7 +1172,7 @@ document.addEventListener('click',function(e){
   if(t.id==='segAdmin'){if(isAdmin())setView(view==='tienda'?'panel':view);return;}
   if(t.id==='accBtn'||t.id==='toAdmin'||(t.id==='hdrAcc'&&!me)){openAuth();return;}
   if(t.id==='hdrAcc'&&me){$('#outBtn').click();return;}
-  if(t.id==='outBtn'){api('/api/auth/logout',{}).then(function(){me=null;loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
+  if(t.id==='outBtn'){if(isAdmin()&&hasPending()&&!confirm('Hay cambios sin guardar. ¿Salir igual?'))return;api('/api/auth/logout',{}).then(function(){me=null;clearAdminData();loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
   if(t.id==='hdrOrders'){openMyOrders();return;}
   if(t.id==='myClose'){$('#myModal').classList.remove('on');return;}
   if(t.dataset.ap){anPeriod=t.dataset.ap;anSel=null;renderAnalytics();return;}
@@ -1146,6 +1180,7 @@ document.addEventListener('click',function(e){
   if(t.id==='anRefresh'){anData=null;renderAnalytics(true);return;}
   if(t.dataset.csv){exportCsv(t.dataset.csv);return;}
   if(t.dataset.cu){toggleCustomer(+t.dataset.cu);return;}
+  if(t.dataset.rst){if(!confirm('¿Crear una contraseña temporal para este cliente? La actual dejará de funcionar.'))return;api('/api/admin/customers/'+t.dataset.rst+'/reset',{}).then(function(r){if(r&&r.ok){cuTemp[t.dataset.rst]=r.temp;drawCustomers();}else toast((r&&r.error)||'No se pudo');});return;}
   if(t.id==='cuRefresh'){cuData=null;renderCustomers();return;}
   if(t.id==='aCancel'){pendingCheckout=false;closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
@@ -1157,7 +1192,8 @@ document.addEventListener('click',function(e){
   if(t.dataset.oc){cancelling=t.dataset.oc;renderOrders();return;}
   if(t.dataset.ocn){cancelling=null;renderOrders();return;}
   if(t.dataset.ocy){var oc=orders.filter(function(x){return x.id===t.dataset.ocy;})[0];
-    oc.items.forEach(function(i){var pp=byId(i.id);if(pp)setStock(pp,pp.stock+i.qty,'Cancelación '+oc.id);});
+    oc.items.forEach(function(i){var pp=byId(i.id);if(!pp)return;pp.stock+=i.qty;var sp=snap.products[pp.id];if(sp){var j=JSON.parse(sp);j.stock+=i.qty;snap.products[pp.id]=JSON.stringify(j);}});
+    afterSync=function(){loadAdmin().then(function(ok){if(ok)renderAdmin();});};
     oc.status='cancelado';addEv(oc,'Cancelado');cancelling=null;save();renderAdmin();toast('Pedido cancelado y stock devuelto');return;}
   if(t.dataset.pay){var op=orders.filter(function(x){return x.id===t.dataset.pay;})[0];op.paid=!op.paid;addEv(op,op.paid?'Marcado como cobrado':'Marcado por cobrar');save();renderOrders();toast(op.paid?'Marcado como cobrado':'Marcado por cobrar');return;}
   if(t.dataset.rs){var pr=t.dataset.rs.split('|'),rp=byId(pr[0]);setStock(rp,rp.stock+(+pr[1]),'Reposición');save();renderAdmin();toast('+'+pr[1]+' unidades: '+rp.name);return;}
@@ -1315,7 +1351,7 @@ function renderAnalytics(force){
 }
 
 /* ---------- clientes ---------- */
-var cuData=null, cuQ='', cuOpen={}, cuOrders={};
+var cuData=null, cuQ='', cuOpen={}, cuOrders={}, cuTemp={};
 function renderCustomers(){
   var el=$('#v-clientes');
   if(!cuData){el.innerHTML='<h1>Clientes</h1><p class="sub">Cargando…</p>';api('/api/admin/customers').then(function(r){if(r&&r.ok){cuData=r.customers;if(view==='clientes')renderCustomers();}});return;}
@@ -1333,7 +1369,7 @@ function drawCustomers(){
     var tag=c.orders>1?'<span class="chip att">Recurrente</span>':c.orders?'':'<span class="chip">Sin compras</span>';
     return '<div class="cu"><button class="cu-h" data-cu="'+c.id+'" aria-expanded="'+!!cuOpen[c.id]+'"><span class="av">'+esc((c.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="cu-n"><b>'+esc(c.name)+'</b><small>'+esc(c.email)+(c.google?' · Google':'')+'</small></span>'+tag+
       '<span class="cu-s"><b>'+money(c.spent)+'</b><small>'+c.orders+' pedido'+(c.orders===1?'':'s')+(c.last?' · último '+ago(c.last):'')+'</small></span></button>'+
-      (cuOpen[c.id]?'<div class="cu-b">'+(cuOrders[c.id]?(cuOrders[c.id].length?cuOrders[c.id].slice(0,10).map(function(o){var st=STATUS[o.status]||STATUS.nuevo;return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+'</b><small>'+fdt(o.ts)+' · '+o.items.map(function(i){return i.qty+'× '+esc(i.name);}).join(', ')+(o.gift?' · regalo':'')+'</small></div></div><div class="chips"><span class="chip '+st[0]+'">'+st[1]+'</span><b>'+money(o.total)+'</b></div></div>';}).join('')+(cuOrders[c.id].length>10?'<p class="help">Mostrando los 10 más recientes de '+cuOrders[c.id].length+'. El detalle completo está en Pedidos o en el CSV.</p>':''):'<p class="sub" style="margin:0">Aún no ha hecho pedidos. Cliente desde '+fdt(c.created_at)+'.</p>'):'<p class="sub" style="margin:0">Cargando…</p>')+'</div>':'')+'</div>';
+      (cuOpen[c.id]?'<div class="cu-b"><div class="cu-act"><button class="lnk" data-rst="'+c.id+'" style="padding-left:0">Restablecer contraseña</button>'+(cuTemp[c.id]?'<span class="temp">Contraseña temporal: <b>'+esc(cuTemp[c.id])+'</b> · envíasela por WhatsApp y pídele que la cambie en Mis pedidos.</span>':'')+'</div>'+(cuOrders[c.id]?(cuOrders[c.id].length?cuOrders[c.id].slice(0,10).map(function(o){var st=STATUS[o.status]||STATUS.nuevo;return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+'</b><small>'+fdt(o.ts)+' · '+o.items.map(function(i){return i.qty+'× '+esc(i.name);}).join(', ')+(o.gift?' · regalo':'')+'</small></div></div><div class="chips"><span class="chip '+st[0]+'">'+st[1]+'</span><b>'+money(o.total)+'</b></div></div>';}).join('')+(cuOrders[c.id].length>10?'<p class="help">Mostrando los 10 más recientes de '+cuOrders[c.id].length+'. El detalle completo está en Pedidos o en el CSV.</p>':''):'<p class="sub" style="margin:0">Aún no ha hecho pedidos. Cliente desde '+fdt(c.created_at)+'.</p>'):'<p class="sub" style="margin:0">Cargando…</p>')+'</div>':'')+'</div>';
   }).join('')+'</div>';
 }
 function toggleCustomer(id){cuOpen[id]=!cuOpen[id];drawCustomers();
@@ -1353,7 +1389,7 @@ function exportCsv(kind){
 /* ---------- mis pedidos (cliente) ---------- */
 var MYST={nuevo:'Recibido, por confirmar',confirmado:'Confirmado, en preparación',entregado:'Entregado',cancelado:'Cancelado'};
 function openMyOrders(){
-  $('#myModal').classList.add('on');$('#myBody').innerHTML='<p class="sub">Cargando…</p>';
+  $('#myModal').classList.add('on');$('#myPw').innerHTML=pwForm('pwMine');$('#myBody').innerHTML='<p class="sub">Cargando…</p>';
   api('/api/my-orders').then(function(r){
     if(!r||!r.ok){$('#myBody').innerHTML='<p class="sub">'+esc((r&&r.error)||'No se pudo cargar.')+'</p>';return;}
     if(!r.orders.length){$('#myBody').innerHTML='<div class="empty"><strong>Aún no tienes pedidos</strong>Cuando envíes tu carrito aparecerá aquí con su estado.</div>';return;}
@@ -1368,10 +1404,11 @@ function openMyOrders(){
   });
 }
 /* ---------- sesión, datos y acceso ---------- */
+var catState='loading';
 var authMode='login',authReason='',pendingCheckout=false;
 function loadCatalog(){return api('/api/catalog').then(function(r){
-  if(r&&r.ok){products=r.products;Object.assign(settings,r.settings);LOW=settings.low||3;googleId=r.googleClientId||'';}
-  else toast('No se pudo cargar la tienda');
+  if(r&&r.ok){catState='ok';products=r.products;Object.assign(settings,r.settings);LOW=settings.low||3;googleId=r.googleClientId||'';}
+  else{catState='error';toast('No se pudo cargar la tienda');}
 });}
 function loadAdmin(){return api('/api/admin/state').then(function(r){
   if(r&&r.ok){products=r.products;orders=r.orders;moves=r.moves;Object.assign(settings,r.settings);LOW=settings.low||3;mkSnap();return true;}
@@ -1394,7 +1431,8 @@ function authSync(){
   $('#aErr').classList.add('hidden');
   $('#gBtn').classList.toggle('hidden',!googleId);
 }
-function openAuth(wantAdmin){
+function pwForm(id){return '<form class="pwf" id="'+id+'" novalidate><h3>Cambiar contraseña</h3><div class="two"><label class="lb">Contraseña actual<input class="field" name="current" type="password" autocomplete="current-password"></label><label class="lb">Nueva contraseña<input class="field" name="next" type="password" autocomplete="new-password" minlength="8"></label></div><span class="err hidden" data-pwe></span><button class="btn btn-ghost btn-sm" type="submit">Guardar contraseña</button></form>';}
+function openAuth(wantAdmin){$('#aForgot').href='https://wa.me/'+settings.wa+'?text='+encodeURIComponent('Hola Velora, olvidé la contraseña de mi cuenta en la tienda. Mi correo es: ');
   authReason=typeof wantAdmin==='string'?wantAdmin:'';authMode='login';$('#aform').reset();authSync();
   $('#authModal').classList.add('on');setTimeout(function(){$('#aform').email.focus();},50);
   if(googleId)gInit();
@@ -1407,6 +1445,9 @@ function authDone(r){
   else{setView('tienda');toast('Hola, '+me.name);if(pendingCheckout){pendingCheckout=false;if(!form.name)form.name=me.name;openCart();}}
 }
 document.addEventListener('submit',function(e){
+  if(e.target.classList.contains('pwf')){e.preventDefault();var f=e.target,er=f.querySelector('[data-pwe]');er.classList.add('hidden');
+    if(f.next.value.length<8){er.textContent='La nueva contraseña debe tener al menos 8 caracteres.';er.classList.remove('hidden');return;}
+    api('/api/auth/password',{current:f.current.value,next:f.next.value}).then(function(r){if(r&&r.ok){f.reset();toast('Contraseña actualizada');}else{er.textContent=(r&&r.error)||'No se pudo cambiar.';er.classList.remove('hidden');}});return;}
   if(e.target.id!=='aform')return;
   e.preventDefault();var f=e.target;
   var body={email:f.email.value,password:f.password.value};
@@ -1426,11 +1467,12 @@ function gInit(){
   var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=render;document.head.appendChild(sc);
 }
 window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(isAdmin()&&VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
-setInterval(function(){if(isAdmin()&&view!=='tienda'&&!document.hidden&&!syncing&&!document.querySelector('.modal.on'))loadAdmin().then(function(ok){if(ok)renderAdmin();});},60000);
+setInterval(function(){var ae=document.activeElement;if(isAdmin()&&view!=='tienda'&&!document.hidden&&!syncing&&!hasPending()&&!document.querySelector('.modal.on')&&!(ae&&/INPUT|TEXTAREA|SELECT/.test(ae.tagName)))loadAdmin().then(function(ok){if(ok)renderAdmin();});},60000);
 
 renderPills();renderGrid();renderFooter();updateCart();revealAll();
 Promise.all([api('/api/me'),loadCatalog()]).then(function(rs){
   me=rs[0]&&rs[0].user||null;
+  restoreCart();cartReady=true;
   renderPills();renderGrid();renderFooter();updateCart();revealAll();
   syncWho();
   var h0=location.hash.slice(1);

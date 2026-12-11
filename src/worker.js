@@ -7,7 +7,7 @@ const enc = new TextEncoder();
 const json = (data, status = 200, headers = {}) =>
   new Response(JSON.stringify(data), {
     status,
-    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers },
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', ...headers },
   });
 const fail = (status, error) => json({ ok: false, error }, status);
 
@@ -114,6 +114,9 @@ async function register(req, env) {
   if (!emailOk(email)) return fail(400, 'Correo no válido.');
   if (pass.length < 8 || pass.length > 100) return fail(400, 'La contraseña debe tener al menos 8 caracteres.');
   if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.toLowerCase()) return fail(409, 'Ese correo no está disponible.');
+  const ip = req.headers.get('cf-connecting-ip') || '-';
+  const made = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?').bind('r:' + ip, Date.now() - 3600e3).first();
+  if (made.c >= 5) return fail(429, 'Se crearon varias cuentas desde esta conexión. Intenta en una hora.');
   const exists = await env.DB.prepare('SELECT id FROM users WHERE email = ?').bind(email).first();
   if (exists) return fail(409, 'Ya existe una cuenta con ese correo.');
   const salt = rand(16);
@@ -122,6 +125,7 @@ async function register(req, env) {
     "INSERT INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'cliente', ?,?,?)")
     .bind(email, name, hash, salt, Date.now()).run();
   const user = { id: r.meta.last_row_id, email, name, role: 'cliente' };
+  await noteAttempt(env, 'r:' + ip);
   return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': await startSession(env, user) });
 }
 
@@ -154,6 +158,42 @@ async function googleLogin(req, env) {
   }
   if (user.role === 'admin') return fail(403, 'Esta cuenta entra con contraseña.');
   return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': await startSession(env, user) });
+}
+
+async function changePassword(req, env, u) {
+  const b = await req.json().catch(() => ({}));
+  const next = String(b.next || '');
+  if (next.length < 8 || next.length > 100) return fail(400, 'La nueva contraseña debe tener al menos 8 caracteres.');
+  const row = await env.DB.prepare('SELECT pass_hash, pass_salt FROM users WHERE id = ?').bind(u.id).first();
+  if (row.pass_hash) {
+    const ip = req.headers.get('cf-connecting-ip') || '-';
+    if (await tooManyAttempts(env, 'p:' + u.id, 5)) return fail(429, 'Demasiados intentos. Espera 15 minutos.');
+    if (!safeEq(await hashPass(String(b.current || ''), row.pass_salt), row.pass_hash)) {
+      await noteAttempt(env, 'p:' + u.id); void ip;
+      return fail(401, 'La contraseña actual no es correcta.');
+    }
+  }
+  const salt = rand(16);
+  const tok = getCookie(req, COOKIE);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?').bind(await hashPass(next, salt), salt, u.id),
+    // cierra las demás sesiones abiertas de esa cuenta
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?').bind(u.id, await sha256(tok || '')),
+  ]);
+  return json({ ok: true });
+}
+
+async function resetCustomerPassword(env, id) {
+  const u = await env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'cliente'").bind(id).first();
+  if (!u) return fail(404, 'Cliente no encontrado.');
+  const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const temp = [...crypto.getRandomValues(new Uint8Array(10))].map((n) => abc[n % abc.length]).join('');
+  const salt = rand(16);
+  await env.DB.batch([
+    env.DB.prepare('UPDATE users SET pass_hash = ?, pass_salt = ? WHERE id = ?').bind(await hashPass(temp, salt), salt, id),
+    env.DB.prepare('DELETE FROM sessions WHERE user_id = ?').bind(id),
+  ]);
+  return json({ ok: true, temp });
 }
 
 async function logout(req, env) {
@@ -213,11 +253,12 @@ async function createOrder(req, env, user) {
   if (!name) return fail(400, 'Escribe tu nombre.');
   if (delivery === 'envio' && !address) return fail(400, 'Escribe a dónde enviamos.');
   const want = new Map();
-  for (const it of Array.isArray(b.items) ? b.items.slice(0, 60) : []) {
+  for (const it of Array.isArray(b.items) ? b.items.slice(0, 40) : []) {
     const qty = Math.floor(+it.qty);
     if (it && typeof it.id === 'string' && qty > 0 && qty <= 99) want.set(it.id, (want.get(it.id) || 0) + qty);
   }
   if (!want.size) return fail(400, 'El carrito está vacío.');
+  if (want.size > 20) return fail(400, 'Máximo 20 productos distintos por pedido. Divide tu compra en dos pedidos.');
 
   const ids = [...want.keys()];
   const { results: prods } = await env.DB.prepare(
@@ -230,22 +271,25 @@ async function createOrder(req, env, user) {
   const ts = Date.now();
   const nonce = rand(12);
   const OID = '(SELECT id FROM orders WHERE nonce = ?)';
-  const stmts = [];
-  // Si el stock no alcanza, la regla CHECK(stock >= 0) falla y D1 deshace TODO el lote (es una transacción).
-  for (const p of prods) stmts.push(env.DB.prepare('UPDATE products SET stock = stock - ?1, updated_at = ?3 WHERE id = ?2')
-    .bind(want.get(p.id), p.id, ts));
-  // El número V-0001, V-0002… se calcula dentro de la misma transacción: dos compras nunca chocan.
-  stmts.push(env.DB.prepare(
-    `INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,gift,gift_msg,status,paid,total)
-     SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
-    .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, gift, giftMsg, total));
-  for (const p of prods) {
-    // copia fija de nombre y precio: si luego cambian, el historial no se altera
-    stmts.push(env.DB.prepare(`INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(${OID},?,?,?,?)`)
-      .bind(nonce, p.id, p.name, want.get(p.id), p.price));
-    stmts.push(env.DB.prepare(`INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,'Pedido ' || ${OID})`)
-      .bind(ts, p.name, -want.get(p.id), nonce));
-  }
+  const list = prods.map((p) => [p.id, want.get(p.id), p.name, p.price]);
+  // 6 sentencias fijas por pedido, sin importar cuántos productos (límite de 50 consultas del plan gratis).
+  const stmts = [
+    // 1) descuenta todo el stock de una vez; si algo queda negativo, CHECK(stock >= 0) deshace el lote completo
+    env.DB.prepare(`UPDATE products SET updated_at = ?, stock = stock - CASE id ${list.map(() => 'WHEN ? THEN ?').join(' ')} END
+      WHERE id IN (${list.map(() => '?').join(',')})`).bind(ts, ...list.flatMap((l) => [l[0], l[1]]), ...list.map((l) => l[0])),
+    // 2) el número V-0001… se calcula dentro de la transacción: dos compras nunca chocan
+    env.DB.prepare(`INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,gift,gift_msg,status,paid,total)
+      SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
+      .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, gift, giftMsg, total),
+    // 3) copia fija de nombre y precio: si luego cambian, el historial no se altera
+    env.DB.prepare(`INSERT INTO order_items(order_id,product_id,name,qty,price)
+      SELECT ${OID}, column1, column3, column2, column4 FROM (VALUES ${list.map(() => '(?,?,?,?)').join(',')})`)
+      .bind(nonce, ...list.flat()),
+    // 4) movimientos de inventario
+    env.DB.prepare(`INSERT INTO moves(ts,name,d,why) SELECT ?, name, -qty, 'Pedido ' || order_id FROM order_items WHERE order_id = ${OID}`)
+      .bind(ts, nonce),
+  ];
+  // 5) historial y 6) número asignado
   stmts.push(env.DB.prepare(`INSERT INTO order_events(order_id,ts,what) VALUES(${OID},?,'Pedido recibido')`).bind(nonce, ts));
   stmts.push(env.DB.prepare('SELECT id FROM orders WHERE nonce = ?').bind(nonce));
   let res;
@@ -318,6 +362,15 @@ async function adminSync(req, env) {
   for (const o of Array.isArray(b.orders) ? b.orders.slice(0, 200) : []) {
     if (!['nuevo', 'confirmado', 'entregado', 'cancelado'].includes(o.status)) return fail(400, 'Estado no válido.');
     const oid = clean(o.id, 20), paid = o.paid ? 1 : 0;
+    if (o.status === 'cancelado') {
+      // devuelve el stock UNA sola vez: solo si el pedido aún no estaba cancelado (seguro ante dos pestañas)
+      const notYet = "EXISTS (SELECT 1 FROM orders WHERE id = ?1 AND status <> 'cancelado')";
+      stmts.push(env.DB.prepare(`UPDATE products SET updated_at = ?2, stock = stock + COALESCE((SELECT SUM(qty) FROM order_items
+        WHERE order_id = ?1 AND product_id = products.id), 0) WHERE id IN (SELECT product_id FROM order_items WHERE order_id = ?1) AND ${notYet}`)
+        .bind(oid, now));
+      stmts.push(env.DB.prepare(`INSERT INTO moves(ts,name,d,why) SELECT ?2, name, qty, 'Cancelación ' || order_id FROM order_items
+        WHERE order_id = ?1 AND ${notYet}`).bind(oid, now));
+    }
     const LABEL = { nuevo: 'Vuelto a por confirmar', confirmado: 'Confirmado', entregado: 'Entregado', cancelado: 'Cancelado' };
     // historial: se registra solo si el estado o el cobro cambian de verdad
     stmts.push(env.DB.prepare('INSERT INTO order_events(order_id,ts,what) SELECT id,?,? FROM orders WHERE id = ? AND status <> ?')
@@ -326,13 +379,20 @@ async function adminSync(req, env) {
       .bind(now, paid ? 'Marcado como cobrado' : 'Marcado por cobrar', oid, paid));
     stmts.push(env.DB.prepare('UPDATE orders SET status = ?, paid = ? WHERE id = ?').bind(o.status, paid, oid));
   }
-  if (b.settings && typeof b.settings === 'object')
-    for (const k of SETTING_KEYS) if (k in b.settings)
-      stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v')
-        .bind(k, JSON.stringify(b.settings[k])));
+  if (b.settings && typeof b.settings === 'object') {
+    const st = b.settings;
+    if ('wa' in st && !/^\d{8,15}$/.test(String(st.wa))) return fail(400, 'El WhatsApp debe tener solo números, con código de país (ej. 593991234567).');
+    if ('low' in st && !(Number.isInteger(+st.low) && +st.low >= 0 && +st.low <= 99)) return fail(400, 'El aviso de stock bajo debe ser un número entre 0 y 99.');
+    for (const k of SETTING_KEYS) if (k in st) {
+      const v = k === 'xmas' ? !!st[k] : k === 'low' ? +st[k] : clean(st[k], 160);
+      stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, JSON.stringify(v)));
+    }
+  }
   for (const m of Array.isArray(b.moves) ? b.moves.slice(0, 100) : [])
     stmts.push(env.DB.prepare('INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,?)')
       .bind(Math.floor(+m.ts) || now, clean(m.name, 120), Math.floor(+m.d) || 0, clean(m.why, 80)));
+  // el panel envía por lotes; este tope protege el límite de consultas por petición
+  if (stmts.length > 45) return fail(413, 'Demasiados cambios a la vez. Recarga el panel e intenta de nuevo.');
   if (stmts.length) await env.DB.batch(stmts);
   return json({ ok: true });
 }
@@ -405,6 +465,11 @@ export default {
       if (path === '/api/auth/register' && req.method === 'POST') return await register(req, env);
       if (path === '/api/auth/google' && req.method === 'POST') return await googleLogin(req, env);
       if (path === '/api/auth/logout' && req.method === 'POST') return await logout(req, env);
+      if (path === '/api/auth/password' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return fail(401, 'Inicia sesión.');
+        return await changePassword(req, env, u);
+      }
       if (path === '/api/orders' && req.method === 'POST') {
         const u = await currentUser(req, env);
         if (!u) return fail(401, 'Ingresa o crea tu cuenta para enviar tu pedido.');
@@ -426,6 +491,8 @@ export default {
         if (path === '/api/admin/customers' && req.method === 'GET') return await customers(env);
         const m = /^\/api\/admin\/customers\/(\d+)$/.exec(path);
         if (m && req.method === 'GET') return json({ ok: true, orders: await customerOrders(env, +m[1]) });
+        const rp = /^\/api\/admin\/customers\/(\d+)\/reset$/.exec(path);
+        if (rp && req.method === 'POST') return await resetCustomerPassword(env, +rp[1]);
       }
       return fail(404, 'No encontrado.');
     } catch (e) {
