@@ -335,6 +335,18 @@ async function adminState(env) {
   });
 }
 
+// Pulso liviano para las alertas del panel: una sola consulta con índices, sin descargar pedidos.
+// La "firma" cambia cuando entra un pedido o cuando cualquier pedido cambia de estado o de cobro.
+async function pulse(env) {
+  const r = await env.DB.prepare(`SELECT
+      (SELECT id FROM orders ORDER BY ts DESC LIMIT 1) last_id,
+      (SELECT MAX(ts) FROM orders) last_ts,
+      (SELECT MAX(id) FROM order_events) ev,
+      (SELECT COUNT(*) FROM orders WHERE status = 'nuevo') n,
+      (SELECT COUNT(*) FROM orders WHERE status = 'confirmado') c`).first();
+  return json({ ok: true, lastId: r.last_id || '', lastTs: r.last_ts || 0, sig: [r.last_ts || 0, r.ev || 0, r.n, r.c].join('|'), nuevo: r.n, confirmado: r.c });
+}
+
 const CATS = ['anillos-mujer', 'anillos-hombre', 'cinturones', 'gafas', 'navidad', 'juguetes',
   'Aretes', 'Collares', 'Pulseras', 'Dijes', 'Diademas', 'Vinchas', 'Moños y tocados', 'Fashion'];
 const SETTING_KEYS = ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low'];
@@ -490,6 +502,7 @@ export default {
         if (!u) return fail(401, 'Inicia sesión.');
         if (u.role !== 'admin') return fail(403, 'Solo para administración.');
         if (path === '/api/admin/state' && req.method === 'GET') return await adminState(env);
+        if (path === '/api/admin/pulse' && req.method === 'GET') return await pulse(env);
         if (path === '/api/admin/sync' && req.method === 'POST') return await adminSync(req, env);
         if (path === '/api/admin/analytics' && req.method === 'GET') return await analytics(env);
         if (path === '/api/admin/customers' && req.method === 'GET') return await customers(env);
