@@ -1081,6 +1081,8 @@ document.addEventListener('click',function(e){
   if(t.dataset.rm){delete cart[t.dataset.rm];updateCart();return;}
   if(t.id==='sendWA'){
     e.preventDefault();
+    if(!me){pendingCheckout=true;closeCart();openAuth('checkout');return;}
+    if(isAdmin()){toast('Inicia sesión con una cuenta de cliente para comprar');return;}
     var ok=true;
     $('#eName').classList.add('hidden');var ea=$('#eAddr');ea&&ea.classList.add('hidden');
     if(!form.name.trim()){$('#eName').classList.remove('hidden');$('#fName').focus();ok=false;}
@@ -1111,7 +1113,7 @@ document.addEventListener('click',function(e){
   if(t.id==='accBtn'||t.id==='toAdmin'||(t.id==='hdrAcc'&&!me)){openAuth();return;}
   if(t.id==='hdrAcc'&&me){$('#outBtn').click();return;}
   if(t.id==='outBtn'){api('/api/auth/logout',{}).then(function(){me=null;loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
-  if(t.id==='aCancel'){closeAuth();return;}
+  if(t.id==='aCancel'){pendingCheckout=false;closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
   if(t.id==='cbOpen'){openCart();return;}
   if(t.id==='mSaveNew'){again=true;$('#mSave').click();return;}
@@ -1208,7 +1210,7 @@ $('#pform').addEventListener('submit',function(e){
 window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
 
 /* ---------- sesión, datos y acceso ---------- */
-var authMode='login';
+var authMode='login',authReason='',pendingCheckout=false;
 function loadCatalog(){return api('/api/catalog').then(function(r){
   if(r&&r.ok){products=r.products;Object.assign(settings,r.settings);LOW=settings.low||3;googleId=r.googleClientId||'';}
   else toast('No se pudo cargar la tienda');
@@ -1225,7 +1227,7 @@ function syncWho(){
 function authSync(){
   var reg=authMode==='register';
   $('#aTitle').textContent=reg?'Crear cuenta':'Ingresar';
-  $('#aHint').textContent=reg?'Con tu cuenta puedes ver tus pedidos.':'Clientes y equipo de Velora entran aquí.';
+  $('#aHint').textContent=authReason==='checkout'?'Ingresa o crea tu cuenta para enviar tu pedido. Tu carrito se guarda.':(reg?'Con tu cuenta puedes ver tus pedidos.':'Clientes y equipo de Velora entran aquí.');
   $('#aNameWrap').classList.toggle('hidden',!reg);
   $('#aGo').textContent=reg?'Crear cuenta':'Entrar';
   $('#aSwap').textContent=reg?'Ya tengo cuenta':'Crear cuenta';
@@ -1235,7 +1237,7 @@ function authSync(){
   $('#gBtn').classList.toggle('hidden',!googleId);
 }
 function openAuth(wantAdmin){
-  authMode='login';$('#aform').reset();authSync();
+  authReason=typeof wantAdmin==='string'?wantAdmin:'';authMode='login';$('#aform').reset();authSync();
   $('#authModal').classList.add('on');setTimeout(function(){$('#aform').email.focus();},50);
   if(googleId)gInit();
 }
@@ -1243,8 +1245,8 @@ function closeAuth(){$('#authModal').classList.remove('on');}
 function authDone(r){
   if(!r||!r.ok){var e=$('#aErr');e.textContent=(r&&r.error)||'No se pudo ingresar.';e.classList.remove('hidden');return;}
   me=r.user;closeAuth();syncWho();
-  if(isAdmin()){loadAdmin().then(function(ok){if(ok){setView('panel');toast('Bienvenido');}else toast('No se pudieron cargar los datos');});}
-  else{setView('tienda');toast('Hola, '+me.name);}
+  if(isAdmin()){pendingCheckout=false;loadAdmin().then(function(ok){if(ok){setView('panel');toast('Bienvenido');}else toast('No se pudieron cargar los datos');});}
+  else{setView('tienda');toast('Hola, '+me.name);if(pendingCheckout){pendingCheckout=false;if(!form.name)form.name=me.name;openCart();}}
 }
 document.addEventListener('submit',function(e){
   if(e.target.id!=='aform')return;

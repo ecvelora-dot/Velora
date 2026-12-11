@@ -357,7 +357,12 @@ export default {
       if (path === '/api/auth/register' && req.method === 'POST') return await register(req, env);
       if (path === '/api/auth/google' && req.method === 'POST') return await googleLogin(req, env);
       if (path === '/api/auth/logout' && req.method === 'POST') return await logout(req, env);
-      if (path === '/api/orders' && req.method === 'POST') return await createOrder(req, env, await currentUser(req, env));
+      if (path === '/api/orders' && req.method === 'POST') {
+        const u = await currentUser(req, env);
+        if (!u) return fail(401, 'Ingresa o crea tu cuenta para enviar tu pedido.');
+        if (u.role === 'admin') return fail(403, 'Usa una cuenta de cliente para comprar.');
+        return await createOrder(req, env, u);
+      }
       if (path === '/api/my-orders' && req.method === 'GET') {
         const u = await currentUser(req, env);
         if (!u) return fail(401, 'Inicia sesión.');
