@@ -82,7 +82,30 @@ body.nobar .demobar{display:none}
 .cu-n{flex:1;min-width:160px}.cu-n b,.cu-s b{display:block}.cu-n small,.cu-s small{color:var(--soft);font-size:13px}.cu-s{text-align:right}
 .cu-b{padding:0 18px 12px}.cu-b .row-simple .l{min-width:0;flex:1}.cu-b .chips{display:flex;gap:10px;align-items:center;flex:none;white-space:nowrap}
 .track{display:flex;list-style:none;padding:0;margin:12px 0;gap:6px}.track li{flex:1;text-align:center;font-size:13px;padding:6px 4px;border-radius:999px;background:var(--surface);color:var(--soft)}.track li.done{background:var(--primary);color:var(--primary-ink)}
-.order.my{margin-bottom:14px}.order.my .ft{display:flex;justify-content:space-between;align-items:center}
+.my-head{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}.my-head h2{margin:0}
+.mo{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px;display:grid;gap:14px}
+.mo header{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.mo h3{font-size:20px;line-height:1.1;margin:0}.mo header small{display:block;margin-top:4px;color:var(--soft);font-size:13px}
+.trk{display:grid;grid-template-columns:repeat(3,1fr);list-style:none;padding:0;margin:0}
+.trk li{position:relative;display:grid;justify-items:center;gap:6px;font-size:12px;color:var(--soft);text-align:center}
+.trk li::before{content:"";position:absolute;top:6px;left:-50%;right:50%;height:2px;background:var(--line)}
+.trk li:first-child::before{display:none}
+.trk li.ok::before{background:var(--primary)}
+.trk i{position:relative;z-index:1;width:14px;height:14px;border-radius:50%;background:var(--card);border:2px solid var(--line)}
+.trk li.ok i{background:var(--primary);border-color:var(--primary)}
+.trk li.cur i{box-shadow:0 0 0 4px var(--accent-tint)}
+.trk li.ok span{color:var(--ink);font-weight:600}
+.mo-off{margin:0;padding:10px 12px;border-radius:12px;background:#FBEDEB;color:#9B2C24;font-size:13px}
+.mo-items{list-style:none;padding:0;margin:0;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:12px}
+.mo-items li{display:grid;grid-template-columns:1fr auto;column-gap:12px;font-size:14px}
+.mo-items span{color:var(--ink);min-width:0}.mo-items em{font-style:normal;color:var(--soft);font-size:12px;grid-row:2}.mo-items b{grid-row:1/3;grid-column:2;align-self:center;font-weight:600}
+.mo footer{display:flex;justify-content:space-between;align-items:center;gap:12px;border-top:1px solid var(--line);padding-top:12px}
+.mo footer small{display:block;font-size:12px;color:var(--soft)}.mo footer b{font-family:var(--font-d);font-size:22px;line-height:1}
+.mo-wa{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border:1px solid var(--ghost);border-radius:var(--r-pill);font-size:13px;font-weight:500;color:var(--ink);text-decoration:none}
+.mo-wa .ic{width:16px;height:16px}
+.mo-wa:active{transform:scale(.97)}
+button,a,.pill,.chip{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.sheet{overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 @media (max-width:860px){.an-grid{grid-template-columns:1fr}.kpis3{grid-template-columns:1fr 1fr}.cu-s{text-align:left;width:100%;padding-left:52px}}
 .hdr-act{display:flex;align-items:center;gap:8px;position:relative}
 .icbtn{display:none;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--ghost);background:transparent;color:var(--ink);cursor:pointer;position:relative;padding:0;-webkit-tap-highlight-color:transparent}
@@ -93,20 +116,7 @@ body.nobar .demobar{display:none}
 .mm-who{margin:4px 10px 8px;font-size:13px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
 .memenu button{display:block;width:100%;text-align:left;padding:12px;border:0;border-radius:10px;background:none;font:inherit;font-size:15px;color:var(--ink);cursor:pointer;min-height:44px}
 .memenu button:hover,.memenu button:focus-visible{background:var(--accent-tint)}
-@media (max-width:720px){
-  .hdr-act{gap:10px}
-  #hdrOrders,#hdrAcc{display:none!important}
-  .icbtn{display:grid}
-  .icbtn.hidden{display:none}
-  .hdr-act .cart-btn{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;justify-content:center;position:relative}
-  .cart-btn .cart-lbl{display:none}
-  .cart-btn .cart-count{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;font-size:11px;padding:0 5px;box-shadow:0 0 0 2px var(--bg)}
-  .cart-btn .cart-count:empty,.cart-btn .cart-count.zero{display:none}
-  .modal{padding:14px;align-items:flex-end}
-  .sheet{padding:24px 20px;border-radius:22px}
-  #authModal .actions .btn{flex:1 1 100%}
-  #authModal .help{text-align:center}
-}
+
 
 body{--bar:60px}body.nobar{--bar:0px}
 .seg{display:flex;border:1px solid var(--line);border-radius:var(--r-pill);padding:3px}
@@ -404,7 +414,7 @@ td .pn small{color:var(--soft)}
 .order h3{font-size:20px}
 .order ul{list-style:none;padding:0;display:grid;gap:4px;color:var(--soft);font-size:14px}
 .order .ft{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
-.chip{font-size:14px;font-weight:600;padding:4px 12px;border-radius:var(--r-pill);border:1px solid var(--line)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:600;line-height:1;padding:6px 11px;border-radius:var(--r-pill);border:1px solid var(--line);white-space:nowrap}
 .chip.new{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
 .chip.att{background:var(--accent-tint);border-color:var(--accent-tint)}
 
@@ -421,7 +431,7 @@ td .pn small{color:var(--soft)}
 .tab b{font-weight:600;margin-left:6px;opacity:.65}
 .tab[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .chip.warn{border-color:#B3261E;color:#B3261E}
-.chip.x{color:var(--soft);text-decoration:line-through}
+.chip.off{background:#FBEDEB;border-color:#F1CFCB;color:#9B2C24}.chip.off::before{content:"\2715";font-size:10px;font-weight:700}
 .paychip{min-height:44px;padding:10px 14px;border-radius:var(--r-pill);border:1px solid var(--line);background:var(--card);font-size:14px;font-weight:500}
 .paychip[aria-pressed="true"]{background:var(--accent-tint);border-color:var(--accent-tint)}
 .order .acts{display:flex;gap:8px;flex-wrap:wrap}
@@ -539,6 +549,28 @@ td .pn small{color:var(--soft)}
 td:nth-child(4){white-space:nowrap}
 td .low{margin-left:6px}
 
+/* celular: va al final para que nada lo pise */
+@media (max-width:720px){
+  .hdr-act{gap:10px}
+  #hdrOrders,#hdrAcc{display:none!important}
+  .icbtn{display:grid}
+  .icbtn.hidden{display:none}
+  .hdr-act .cart-btn{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;justify-content:center;position:relative}
+  .cart-btn .cart-lbl{display:none}
+  .cart-btn .cart-count{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;font-size:11px;padding:0 5px;box-shadow:0 0 0 2px var(--bg)}
+  .cart-btn .cart-count:empty,.cart-btn .cart-count.zero{display:none}
+  .modal{padding:12px;align-items:flex-end}
+  .sheet{padding:24px 20px;border-radius:22px}
+  #authModal .actions .btn{flex:1 1 100%}
+  .btn{padding:12px 20px;letter-spacing:.02em}
+  .btn-sm{padding:8px 14px;min-height:40px;font-size:14px}
+  #myModal{padding:0;align-items:stretch}
+  .my-sheet{border-radius:0;max-height:100dvh;height:100dvh;padding:0 16px 24px;border:0}
+  .my-head{position:sticky;top:0;z-index:2;background:var(--surface);margin:0 -16px 12px;padding:14px 16px;border-bottom:1px solid var(--line)}
+  .my-head h2{font-size:24px;line-height:1}
+  .my-head .x{width:40px;height:40px;padding:0;font-size:16px}
+  #authModal .help{text-align:center}
+}
 </style>
 </head>
 <body class="nobar">
@@ -731,7 +763,7 @@ td .low{margin-left:6px}
 
 <!-- modal producto -->
 <div class="modal" id="myModal" role="dialog" aria-modal="true" aria-labelledby="myTitle">
-  <div class="sheet" style="max-width:640px"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px"><h2 id="myTitle">Mis pedidos</h2><button class="btn btn-ghost btn-sm" id="myClose">Cerrar</button></div><div id="myBody"></div><div class="panel" style="margin-top:16px" id="myPw"></div></div>
+  <div class="sheet my-sheet" style="max-width:640px"><div class="my-head"><h2 id="myTitle">Mis pedidos</h2><button class="x" id="myClose" aria-label="Cerrar">&#x2715;</button></div><div id="myBody"></div><div class="panel" style="margin-top:16px" id="myPw"></div></div>
 </div>
 <div class="modal" id="authModal" role="dialog" aria-modal="true" aria-labelledby="aTitle">
   <form class="sheet" id="aform" novalidate>
@@ -997,7 +1029,7 @@ function syncWA(){var a=$('#sendWA');if(a)a.href=waUrl();}
 /* ---------- admin ---------- */
 var VIEWS=['panel','pedidos','inventario','ajustes','analitica','clientes'];
 var ordTab='nuevo', invFilter='todo', selected={}, cancelling=null, again=false, lastCat='anillos-mujer';
-var STATUS={nuevo:['new','Por confirmar'],confirmado:['att','Confirmado'],entregado:['','Entregado'],cancelado:['x','Cancelado']};
+var STATUS={nuevo:['new','Por confirmar'],confirmado:['att','Confirmado'],entregado:['','Entregado'],cancelado:['off','Cancelado']};
 function ago(ts){var m=Math.round((Date.now()-ts)/60000);if(m<1)return 'ahora';if(m<60)return 'hace '+m+' min';var h=Math.round(m/60);if(h<24)return 'hace '+h+' h';var d=Math.round(h/24);return 'hace '+d+(d===1?' día':' días');}
 function logMove(p,d,why){if(!d)return;var m={ts:Date.now(),name:p.name,d:d,why:why};moves.unshift(m);moves=moves.slice(0,150);pendingMoves.push(m);}
 function setStock(p,n,why){n=Math.max(0,Math.floor(+n)||0);var d=n-p.stock;if(d){p.stock=n;logMove(p,d,why);}}
@@ -1430,12 +1462,12 @@ function openMyOrders(){
     if(!r||!r.ok){$('#myBody').innerHTML='<p class="sub">'+esc((r&&r.error)||'No se pudo cargar.')+'</p>';return;}
     if(!r.orders.length){$('#myBody').innerHTML='<div class="empty"><strong>Aún no tienes pedidos</strong>Cuando envíes tu carrito aparecerá aquí con su estado.</div>';return;}
     $('#myBody').innerHTML=r.orders.map(function(o){
-      var steps=['nuevo','confirmado','entregado'], k=steps.indexOf(o.status);
-      var track=o.status==='cancelado'?'<p class="help" style="color:#B3261E">Este pedido fue cancelado.</p>':'<ol class="track">'+['Recibido','Confirmado','Entregado'].map(function(t,i){return '<li class="'+(i<=k?'done':'')+'">'+t+'</li>';}).join('')+'</ol>';
-      return '<article class="order my"><header><h3>'+esc(o.id)+'</h3><span class="chip '+(STATUS[o.status]||STATUS.nuevo)[0]+'">'+MYST[o.status]+'</span></header>'+
-        '<div class="help">'+fdt(o.ts)+' · '+(o.delivery==='envio'?'Envío':'Retiro')+(o.gift?' · Para regalo':'')+'</div>'+track+
-        '<ul>'+o.items.map(function(i){return '<li>'+i.qty+' x '+esc(i.name)+' ('+money(i.price*i.qty)+')</li>';}).join('')+'</ul>'+
-        '<div class="ft"><b style="font-family:var(--font-d);font-size:20px">'+money(o.total)+'</b><a class="lnk" target="_blank" rel="noopener" href="https://wa.me/'+settings.wa+'?text='+encodeURIComponent('Hola Velora, consulto por mi pedido '+o.id)+'">Preguntar por WhatsApp</a></div></article>';
+      var steps=['nuevo','confirmado','entregado'], k=steps.indexOf(o.status), st=STATUS[o.status]||STATUS.nuevo;
+      var track=o.status==='cancelado'?'<p class="mo-off">Este pedido fue cancelado. Si tienes dudas, escríbenos.</p>':
+        '<ol class="trk" aria-label="Estado del pedido">'+['Recibido','Confirmado','Entregado'].map(function(t,i){return '<li class="'+(i<=k?'ok':'')+(i===k?' cur':'')+'"><i></i><span>'+t+'</span></li>';}).join('')+'</ol>';
+      return '<article class="mo"><header><div><h3>'+esc(o.id)+'</h3><small>'+fdt(o.ts)+' · '+(o.delivery==='envio'?'Envío':'Retiro')+(o.gift?' · Regalo':'')+'</small></div><span class="chip '+st[0]+'">'+st[1]+'</span></header>'+track+
+        '<ul class="mo-items">'+o.items.map(function(i){return '<li><span>'+esc(i.name)+'</span><em>'+i.qty+' × '+money(i.price)+'</em><b>'+money(i.price*i.qty)+'</b></li>';}).join('')+'</ul>'+
+        '<footer><div><small>Total</small><b>'+money(o.total)+'</b></div><a class="mo-wa" target="_blank" rel="noopener" href="https://wa.me/'+settings.wa+'?text='+encodeURIComponent('Hola Velora, consulto por mi pedido '+o.id)+'"><svg class="ic" aria-hidden="true"><use href="#i-chat"/></svg>Consultar</a></footer></article>';
     }).join('');
   });
 }

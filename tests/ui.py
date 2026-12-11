@@ -34,7 +34,7 @@ with sync_playwright() as p:
     ok(pg.inner_text('#cartCount')=='0','carrito vacío después de enviar')
     pg.reload(); pg.wait_for_timeout(1800); ok(pg.inner_text('#cartCount')=='0','y sigue vacío al recargar (no se reenvía)')
     pg.click('#hdrOrders'); pg.wait_for_timeout(1200)
-    ok(pg.locator('#myModal .order').count()==1 and 'Recibido' in pg.inner_text('#myModal'),'Mis pedidos muestra el pedido recibido')
+    ok(pg.locator('#myModal .mo').count()==1 and 'Recibido' in pg.inner_text('#myModal'),'Mis pedidos muestra el pedido recibido')
     f=pg.locator('#pwMine'); f.locator('[name=current]').fill('mala'); f.locator('[name=next]').fill('nuevaClave1'); f.locator('button').click(); pg.wait_for_timeout(1500)
     ok('no es correcta' in f.inner_text(),'cambiar contraseña con la actual errónea avisa el error')
     f.locator('[name=current]').fill('claveLu123'); f.locator('[name=next]').fill('nuevaClave1'); f.locator('button').click(); pg.wait_for_timeout(1500)
