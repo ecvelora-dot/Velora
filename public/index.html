@@ -508,9 +508,9 @@ td .low{margin-left:6px}
 <div class="demobar dk"><div class="wrap">
   <span id="whoami">Vista de la tienda</span>
   <div class="rt">
-    <div class="seg" role="group" aria-label="Cambiar vista">
+    <div class="seg hidden" id="adminSeg" role="group" aria-label="Cambiar vista">
       <button id="segShop" aria-pressed="true">Tienda</button>
-      <button id="segAdmin" aria-pressed="false">Administración</button>
+      <button id="segAdmin" aria-pressed="false">Panel</button>
     </div>
     <button class="hidebar" id="accBtn">Ingresar</button><button class="hidebar hidden" id="outBtn">Salir</button>
   </div>
@@ -634,7 +634,7 @@ td .low{margin-left:6px}
       <h4>Contacto</h4>
       <ul id="footContact"></ul>
     </div>
-    <div class="fine"><button id="toAdmin">Acceso administración</button></div>
+    <div class="fine"><button id="toAdmin">Ingresar</button></div>
   </div></footer>
 </div>
 
@@ -903,11 +903,12 @@ function phImg(p){return p.img?'<img src="'+p.img+'" alt="">':'<div class="nopho
 function sm(p){return '<div class="sm-ph">'+phImg(p)+'</div>';}
 function ordersBy(st){return orders.filter(function(o){return o.status===st;});}
 function setView(v){
+  if(v!=='tienda'&&!isAdmin())v='tienda'; // guard: solo admin ve el panel
   view=v;
-  var isAdmin=v!=='tienda';
-  $('#shop').classList.toggle('hidden',isAdmin);$('#admin').classList.toggle('hidden',!isAdmin);
-  $('#segShop').setAttribute('aria-pressed',!isAdmin);$('#segAdmin').setAttribute('aria-pressed',isAdmin);
-  if(isAdmin){
+  var inAdm=v!=='tienda';
+  $('#shop').classList.toggle('hidden',inAdm);$('#admin').classList.toggle('hidden',!inAdm);
+  $('#segShop').setAttribute('aria-pressed',!inAdm);$('#segAdmin').setAttribute('aria-pressed',inAdm);
+  if(inAdm){
     $$('.side .nav[data-view]').forEach(function(b){b.setAttribute('aria-current',b.dataset.view===v?'page':'false');});
     VIEWS.forEach(function(x){$('#v-'+x).classList.toggle('hidden',x!==v);});
     renderAdmin();
@@ -1094,8 +1095,8 @@ document.addEventListener('click',function(e){
   if(t.id==='openCart'){openCart();return;}
   if(t.id==='closeCart'){closeCart();return;}
   if(t.id==='segShop'||t.id==='backShop'||t.id==='adminLogo'){e.preventDefault();setView('tienda');return;}
-  if(t.id==='segAdmin'||t.id==='toAdmin'){goAdmin();return;}
-  if(t.id==='accBtn'){openAuth(false);return;}
+  if(t.id==='segAdmin'){if(isAdmin())setView(view==='tienda'?'panel':view);return;}
+  if(t.id==='accBtn'||t.id==='toAdmin'){openAuth();return;}
   if(t.id==='outBtn'){api('/api/auth/logout',{}).then(function(){me=null;loadCatalog().then(function(){setView('tienda');syncWho();});});return;}
   if(t.id==='aCancel'){closeAuth();return;}
   if(t.id==='aSwap'){authMode=authMode==='login'?'register':'login';authSync();return;}
@@ -1192,7 +1193,7 @@ $('#pform').addEventListener('submit',function(e){
 window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
 
 /* ---------- sesión, datos y acceso ---------- */
-var authMode='login',authWant=false;
+var authMode='login';
 function loadCatalog(){return api('/api/catalog').then(function(r){
   if(r&&r.ok){products=r.products;Object.assign(settings,r.settings);LOW=settings.low||3;googleId=r.googleClientId||'';}
   else toast('No se pudo cargar la tienda');
@@ -1203,36 +1204,32 @@ function loadAdmin(){return api('/api/admin/state').then(function(r){
 });}
 function syncWho(){
   $('#whoami').textContent=me?(isAdmin()?'Administración · '+me.email:'Hola, '+me.name):'Vista de la tienda';
-  $('#accBtn').classList.toggle('hidden',!!me);$('#outBtn').classList.toggle('hidden',!me);
+  $('#accBtn').classList.toggle('hidden',!!me);$('#adminSeg').classList.toggle('hidden',!isAdmin());$('#outBtn').classList.toggle('hidden',!me);
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }
 function authSync(){
   var reg=authMode==='register';
-  $('#aTitle').textContent=authWant?'Acceso a administración':(reg?'Crear cuenta':'Ingresar');
-  $('#aHint').textContent=authWant?'Solo para el equipo de Velora.':(reg?'Con tu cuenta puedes ver tus pedidos.':'');
+  $('#aTitle').textContent=reg?'Crear cuenta':'Ingresar';
+  $('#aHint').textContent=reg?'Con tu cuenta puedes ver tus pedidos.':'Clientes y equipo de Velora entran aquí.';
   $('#aNameWrap').classList.toggle('hidden',!reg);
   $('#aGo').textContent=reg?'Crear cuenta':'Entrar';
   $('#aSwap').textContent=reg?'Ya tengo cuenta':'Crear una cuenta de cliente';
-  $('#aSwap').parentNode.classList.toggle('hidden',authWant);
+  
   $('#aform').password.autocomplete=reg?'new-password':'current-password';
   $('#aErr').classList.add('hidden');
-  $('#gBtn').classList.toggle('hidden',authWant||!googleId);
+  $('#gBtn').classList.toggle('hidden',!googleId);
 }
 function openAuth(wantAdmin){
-  authWant=!!wantAdmin;authMode='login';$('#aform').reset();authSync();
+  authMode='login';$('#aform').reset();authSync();
   $('#authModal').classList.add('on');setTimeout(function(){$('#aform').email.focus();},50);
-  if(googleId&&!authWant)gInit();
+  if(googleId)gInit();
 }
 function closeAuth(){$('#authModal').classList.remove('on');}
 function authDone(r){
   if(!r||!r.ok){var e=$('#aErr');e.textContent=(r&&r.error)||'No se pudo ingresar.';e.classList.remove('hidden');return;}
   me=r.user;closeAuth();syncWho();
   if(isAdmin()){loadAdmin().then(function(ok){if(ok){setView('panel');toast('Bienvenido');}else toast('No se pudieron cargar los datos');});}
-  else{if(authWant){me=null;api('/api/auth/logout',{});syncWho();toast('Esa cuenta no tiene acceso a administración');return;}toast('Sesión iniciada');}
-}
-function goAdmin(){
-  if(isAdmin()){setView(view==='tienda'?'panel':view);return;}
-  openAuth(true);
+  else{setView('tienda');toast('Hola, '+me.name);}
 }
 document.addEventListener('submit',function(e){
   if(e.target.id!=='aform')return;
