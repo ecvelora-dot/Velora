@@ -15,6 +15,8 @@
       "database_id": "348143c1-ed89-4ed7-ae8f-b52fcdf93b62"
     }
   ],
+  "triggers": { "crons": ["0 8 * * *"] },
+  "observability": { "enabled": true },
   "vars": {
     "GOOGLE_CLIENT_ID": ""
   }

@@ -57,10 +57,10 @@ async function startSession(env, user) {
   return cookieHeader(tok, SESSION_DAYS * 86400);
 }
 
-async function tooManyAttempts(env, key) {
+async function tooManyAttempts(env, key, max = 5) {
   const r = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?')
     .bind(key, Date.now() - 15 * 60e3).first();
-  return r.c >= 5;
+  return r.c >= max;
 }
 const noteAttempt = (env, key) =>
   env.DB.prepare('INSERT INTO login_attempts(k,ts) VALUES(?,?)').bind(key, Date.now()).run();
@@ -75,8 +75,10 @@ async function login(req, env) {
   const pass = String(b.password || '');
   if (!emailOk(email) || !pass) return fail(400, 'Escribe tu correo y contraseña.');
   const ip = req.headers.get('cf-connecting-ip') || '-';
-  const keys = ['e:' + email, 'i:' + ip];
-  for (const k of keys) if (await tooManyAttempts(env, k)) return fail(429, 'Demasiados intentos. Espera 15 minutos.');
+  // 5 fallos por correo desde la misma conexión, 20 por conexión. Así un extraño no puede bloquear al admin.
+  const keys = ['e:' + email + '|' + ip, 'i:' + ip];
+  if (await tooManyAttempts(env, keys[0], 5) || await tooManyAttempts(env, keys[1], 20))
+    return fail(429, 'Demasiados intentos. Espera 15 minutos.');
 
   let user = await env.DB.prepare('SELECT * FROM users WHERE email = ?').bind(email).first();
 
@@ -161,10 +163,21 @@ async function logout(req, env) {
 }
 
 /* ---------- tienda ---------- */
+const imgUrl = (r) => (r.img && r.img.startsWith('data:') ? `/api/img/${encodeURIComponent(r.id)}?v=${r.updated_at}` : r.img || '');
 const rowToProduct = (r) => ({
   id: r.id, code: r.code, name: r.name, cat: r.cat, price: r.price, stock: r.stock,
-  pub: !!r.pub, img: r.img || '', desc: r.descr || '',
+  pub: !!r.pub, img: imgUrl(r), desc: r.descr || '',
 });
+// Solo las columnas necesarias: la foto completa (data:) NO viaja en la lista.
+const PRODUCT_COLS = "id,code,name,cat,price,stock,pub,descr,updated_at,CASE WHEN img LIKE 'data:%' THEN 'data:' ELSE img END AS img";
+
+async function productImage(env, id) {
+  const r = await env.DB.prepare('SELECT img FROM products WHERE id = ?').bind(id).first();
+  const m = r && r.img && /^data:(image\/[a-z+]+);base64,(.+)$/.exec(r.img);
+  if (!m) return new Response('No encontrada', { status: 404 });
+  const bin = Uint8Array.from(atob(m[2]), (c) => c.charCodeAt(0));
+  return new Response(bin, { headers: { 'content-type': m[1], 'cache-control': 'public, max-age=31536000, immutable' } });
+}
 
 async function readSettings(env) {
   const { results } = await env.DB.prepare('SELECT k,v FROM settings').all();
@@ -175,7 +188,7 @@ async function readSettings(env) {
 
 async function catalog(env) {
   const [{ results }, settings] = await Promise.all([
-    env.DB.prepare('SELECT * FROM products WHERE pub = 1 ORDER BY rowid').all(),
+    env.DB.prepare(`SELECT ${PRODUCT_COLS} FROM products WHERE pub = 1 ORDER BY rowid`).all(),
     readSettings(env),
   ]);
   // al público solo se le muestra lo necesario
@@ -186,6 +199,11 @@ async function catalog(env) {
 
 async function createOrder(req, env, user) {
   const b = await req.json().catch(() => ({}));
+  const ip = req.headers.get('cf-connecting-ip') || '-';
+  // Freno anti-spam: máximo 6 pedidos cada 15 minutos por conexión (evita que alguien "reserve" todo el stock).
+  const recent = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?')
+    .bind('o:' + ip, Date.now() - 15 * 60e3).first();
+  if (recent.c >= 6) return fail(429, 'Hiciste varios pedidos seguidos. Espera unos minutos o escríbenos por WhatsApp.');
   const name = clean(b.name, 80);
   const delivery = b.delivery === 'envio' ? 'envio' : 'retiro';
   const address = delivery === 'envio' ? clean(b.address, 200) : '';
@@ -201,53 +219,51 @@ async function createOrder(req, env, user) {
 
   const ids = [...want.keys()];
   const { results: prods } = await env.DB.prepare(
-    `SELECT * FROM products WHERE pub = 1 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
+    `SELECT id,name,price,stock FROM products WHERE pub = 1 AND id IN (${ids.map(() => '?').join(',')})`).bind(...ids).all();
   if (prods.length !== ids.length) return fail(409, 'Algún producto ya no está disponible. Actualiza la página.');
   for (const p of prods) if (p.stock < want.get(p.id))
     return fail(409, `No hay suficiente stock de «${p.name}» (quedan ${p.stock}).`);
 
   const total = Math.round(prods.reduce((s, p) => s + p.price * want.get(p.id), 0) * 100) / 100;
-  const last = await env.DB.prepare("SELECT id FROM orders ORDER BY CAST(substr(id,3) AS INTEGER) DESC LIMIT 1").first();
-  const n = (last ? parseInt(last.id.slice(2), 10) : 0) + 1;
-  const oid = 'V-' + String(n).padStart(4, '0');
   const ts = Date.now();
-
+  const nonce = rand(12);
+  const OID = '(SELECT id FROM orders WHERE nonce = ?)';
   const stmts = [];
-  // el UPDATE condicional evita vender de más si dos personas compran a la vez
-  for (const p of prods) {
-    stmts.push(env.DB.prepare('UPDATE products SET stock = stock - ?1, updated_at = ?3 WHERE id = ?2 AND stock >= ?1')
-      .bind(want.get(p.id), p.id, ts));
-  }
+  // Si el stock no alcanza, la regla CHECK(stock >= 0) falla y D1 deshace TODO el lote (es una transacción).
+  for (const p of prods) stmts.push(env.DB.prepare('UPDATE products SET stock = stock - ?1, updated_at = ?3 WHERE id = ?2')
+    .bind(want.get(p.id), p.id, ts));
+  // El número V-0001, V-0002… se calcula dentro de la misma transacción: dos compras nunca chocan.
   stmts.push(env.DB.prepare(
-    'INSERT INTO orders(id,user_id,ts,name,delivery,address,note,status,paid,total) VALUES(?,?,?,?,?,?,?,\'nuevo\',0,?)')
-    .bind(oid, user ? user.id : null, ts, name, delivery, address, note, total));
+    `INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,status,paid,total)
+     SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
+    .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, total));
   for (const p of prods) {
-    stmts.push(env.DB.prepare('INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(?,?,?,?,?)')
-      .bind(oid, p.id, p.name, want.get(p.id), p.price));
-    stmts.push(env.DB.prepare('INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,?)')
-      .bind(ts, p.name, -want.get(p.id), 'Pedido ' + oid));
+    // copia fija de nombre y precio: si luego cambian, el historial no se altera
+    stmts.push(env.DB.prepare(`INSERT INTO order_items(order_id,product_id,name,qty,price) VALUES(${OID},?,?,?,?)`)
+      .bind(nonce, p.id, p.name, want.get(p.id), p.price));
+    stmts.push(env.DB.prepare(`INSERT INTO moves(ts,name,d,why) VALUES(?,?,?,'Pedido ' || ${OID})`)
+      .bind(ts, p.name, -want.get(p.id), nonce));
   }
+  stmts.push(env.DB.prepare('SELECT id FROM orders WHERE nonce = ?').bind(nonce));
   let res;
-  try { res = await env.DB.batch(stmts); } catch (e) { return fail(409, 'No se pudo registrar el pedido. Intenta de nuevo.'); }
-  // si algún UPDATE no cambió filas, otro cliente compró antes: deshacer
-  const stockRes = res.slice(0, prods.length);
-  if (stockRes.some((r) => r.meta.changes !== 1)) {
-    const undo = [env.DB.prepare('DELETE FROM orders WHERE id = ?').bind(oid),
-      env.DB.prepare('DELETE FROM moves WHERE why = ?').bind('Pedido ' + oid)];
-    prods.forEach((p, i) => { if (stockRes[i].meta.changes === 1)
-      undo.push(env.DB.prepare('UPDATE products SET stock = stock + ? WHERE id = ?').bind(want.get(p.id), p.id)); });
-    await env.DB.batch(undo);
-    return fail(409, 'Alguien compró antes que tú y ya no alcanza el stock. Actualiza la página.');
+  try {
+    res = await env.DB.batch(stmts);
+  } catch (e) {
+    if (/CHECK constraint/i.test(String(e && e.message || e)))
+      return fail(409, 'Alguien compró antes que tú y ya no alcanza el stock. Actualiza la página.');
+    throw e;
   }
+  await noteAttempt(env, 'o:' + ip);
+  const oid = res[res.length - 1].results[0].id;
   return json({ ok: true, order: { id: oid, total, ts } });
 }
 
 /* ---------- administración ---------- */
 async function adminState(env) {
   const [prods, ords, items, mv, settings] = await Promise.all([
-    env.DB.prepare('SELECT * FROM products ORDER BY rowid DESC').all(),
-    env.DB.prepare('SELECT * FROM orders ORDER BY ts DESC LIMIT 500').all(),
-    env.DB.prepare('SELECT * FROM order_items WHERE order_id IN (SELECT id FROM orders ORDER BY ts DESC LIMIT 500)').all(),
+    env.DB.prepare(`SELECT ${PRODUCT_COLS} FROM products ORDER BY rowid DESC`).all(),
+    env.DB.prepare(`SELECT * FROM orders WHERE ts > ?1 OR status IN ('nuevo','confirmado') ORDER BY ts DESC LIMIT 3000`).bind(Date.now() - 120 * 864e5).all(),
+    env.DB.prepare(`SELECT i.* FROM order_items i JOIN orders o ON o.id = i.order_id WHERE o.ts > ?1 OR o.status IN ('nuevo','confirmado')`).bind(Date.now() - 120 * 864e5).all(),
     env.DB.prepare('SELECT ts,name,d,why FROM moves ORDER BY id DESC LIMIT 150').all(),
     readSettings(env),
   ]);
@@ -277,15 +293,19 @@ async function adminSync(req, env) {
   for (const p of Array.isArray(b.products) ? b.products.slice(0, 200) : []) {
     const id = clean(p.id, 40);
     const price = +p.price, stock = Math.floor(+p.stock);
+    const keepImg = typeof p.img === 'string' && p.img.startsWith('/api/img/'); // foto ya guardada: no se toca
     const img = typeof p.img === 'string' && p.img.length <= 400000 &&
       (p.img === '' || p.img.startsWith('/img/') || p.img.startsWith('data:image/')) ? p.img : '';
+    const base = Number.isFinite(+p._base) ? Math.floor(+p._base) : null;
     if (!id || !clean(p.name) || !(price >= 0) || !(stock >= 0)) return fail(400, 'Producto no válido: ' + id);
+    const hasImg = keepImg || !!img;
     stmts.push(env.DB.prepare(
-      `INSERT INTO products(id,code,name,cat,price,stock,pub,img,descr,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)
+      `INSERT INTO products(id,code,name,cat,price,stock,pub,img,descr,updated_at) VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10)
        ON CONFLICT(id) DO UPDATE SET code=excluded.code,name=excluded.name,cat=excluded.cat,price=excluded.price,
-       stock=excluded.stock,pub=excluded.pub,img=excluded.img,descr=excluded.descr,updated_at=excluded.updated_at`)
+       stock=CASE WHEN ?11 IS NULL THEN excluded.stock ELSE MAX(0, products.stock + excluded.stock - ?11) END,
+       pub=excluded.pub,img=CASE WHEN ?12 THEN products.img ELSE excluded.img END,descr=excluded.descr,updated_at=excluded.updated_at`)
       .bind(id, clean(p.code, 30), clean(p.name, 120), clean(p.cat, 40) || CATS[0], price, stock,
-        p.pub && img ? 1 : 0, img, clean(p.desc, 400), now));
+        p.pub && hasImg ? 1 : 0, keepImg ? '' : img, clean(p.desc, 400), now, base, keepImg ? 1 : 0));
   }
   for (const id of Array.isArray(b.deleted) ? b.deleted.slice(0, 200) : [])
     stmts.push(env.DB.prepare('DELETE FROM products WHERE id = ?').bind(clean(id, 40)));
@@ -305,7 +325,18 @@ async function adminSync(req, env) {
 }
 
 /* ---------- enrutador ---------- */
+async function cleanup(env) {
+  const now = Date.now();
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM sessions WHERE expires_at < ?').bind(now),
+    env.DB.prepare('DELETE FROM login_attempts WHERE ts < ?').bind(now - 864e5),
+    // el historial de movimientos de inventario guarda 1 año
+    env.DB.prepare('DELETE FROM moves WHERE ts < ?').bind(now - 365 * 864e5),
+  ]);
+}
+
 export default {
+  async scheduled(_ev, env, ctx) { ctx.waitUntil(cleanup(env)); },
   async fetch(req, env) {
     const url = new URL(req.url);
     const path = url.pathname;
@@ -318,6 +349,7 @@ export default {
         if (!(req.headers.get('content-type') || '').includes('application/json')) return fail(415, 'Se esperaba JSON.');
       }
       if (path === '/api/catalog' && req.method === 'GET') return await catalog(env);
+      if (path.startsWith('/api/img/') && req.method === 'GET') return await productImage(env, decodeURIComponent(path.slice(9)));
       if (path === '/api/me' && req.method === 'GET') return json({ ok: true, user: publicUser(await currentUser(req, env)) });
       if (path === '/api/auth/login' && req.method === 'POST') return await login(req, env);
       if (path === '/api/auth/register' && req.method === 'POST') return await register(req, env);

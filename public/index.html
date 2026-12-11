@@ -767,7 +767,7 @@ var syncing=false,syncAgain=false;
 function save(){
   if(!isAdmin())return;
   var body={products:[],deleted:[],orders:[],settings:null,moves:[]};
-  products.forEach(function(p){if(snap.products[p.id]!==JSON.stringify(p))body.products.push(p);});
+  products.forEach(function(p){var o=snap.products[p.id];if(o!==JSON.stringify(p)){var q=Object.assign({},p);if(o)q._base=JSON.parse(o).stock;body.products.push(q);}});
   var ids={};products.forEach(function(p){ids[p.id]=1;});
   Object.keys(snap.products).forEach(function(id){if(!ids[id])body.deleted.push(id);});
   orders.forEach(function(o){if(snap.orders[o.id]!==o.status+'|'+(o.paid?1:0))body.orders.push({id:o.id,status:o.status,paid:o.paid});});
@@ -1256,7 +1256,7 @@ function gInit(){
   var sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=render;document.head.appendChild(sc);
 }
 window.addEventListener('hashchange',function(){var h=location.hash.slice(1);if(isAdmin()&&VIEWS.indexOf(h)>-1)setView(h);else if(h==='tienda'&&view!=='tienda')setView('tienda');});
-setInterval(function(){if(isAdmin()&&view!=='tienda'&&!syncing&&!document.querySelector('.modal.on'))loadAdmin().then(function(){renderAdmin();});},45000);
+setInterval(function(){if(isAdmin()&&view!=='tienda'&&!document.hidden&&!syncing&&!document.querySelector('.modal.on'))loadAdmin().then(function(ok){if(ok)renderAdmin();});},60000);
 
 renderPills();renderGrid();renderFooter();updateCart();revealAll();
 Promise.all([api('/api/me'),loadCatalog()]).then(function(rs){

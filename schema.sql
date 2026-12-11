@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS products (
 
 CREATE TABLE IF NOT EXISTS orders (
   id TEXT PRIMARY KEY,
+  nonce TEXT,
   user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
   ts INTEGER NOT NULL,
   name TEXT NOT NULL,
@@ -73,3 +74,7 @@ CREATE INDEX IF NOT EXISTS idx_orders_ts ON orders(ts DESC);
 CREATE INDEX IF NOT EXISTS idx_items_order ON order_items(order_id);
 CREATE INDEX IF NOT EXISTS idx_attempts ON login_attempts(k, ts);
 CREATE INDEX IF NOT EXISTS idx_sessions_exp ON sessions(expires_at);
+CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id);
+CREATE INDEX IF NOT EXISTS idx_attempts_ts ON login_attempts(ts);
+CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_orders_nonce ON orders(nonce);
