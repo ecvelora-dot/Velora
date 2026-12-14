@@ -579,6 +579,7 @@ td .low{margin-left:6px}
 .co-top+.co-row{border-top:0}
 .co-amt{font-weight:600;white-space:nowrap}
 .co-help{margin:10px 0 0}
+.xl-btn{gap:8px}.xl-btn .ic{width:17px;height:17px}.xl-btn[disabled]{opacity:.6;cursor:progress}
 /* alertas del panel */
 .bell{position:relative;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:transparent;color:inherit;cursor:pointer;padding:0}
 .bell .ic{width:20px;height:20px}
@@ -670,6 +671,7 @@ td .low{margin-left:6px}
   <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20.5S4 16 4 10.2A4.6 4.6 0 0112 7.6a4.6 4.6 0 018 2.6c0 5.8-8 10.3-8 10.3z"/></symbol>
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3 3.2V16h-7z"/><circle cx="7" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/></symbol>
   <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="5.5" width="18" height="13" rx="2"/><path d="M3 10h18"/><path d="M6.5 15h4"/></symbol>
+  <symbol id="i-xl" viewBox="0 0 24 24"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M4 9h16M4 15h16M10 3v18"/></symbol>
   <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z"/><path d="M10 20.5a2.2 2.2 0 004 0"/></symbol>
   <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5.5h16v11H10l-4.5 3.5v-3.5H4z"/><path d="M8 10h8"/><path d="M8 13h5"/></symbol>
 </svg>
@@ -1306,7 +1308,7 @@ function renderInv(){
   var F=[['todo','Todos'],['pub','Publicados'],['hid','Ocultos'],['low','Por reponer'],['out','Agotados']];
   var opts='<option value="todo">Todas las categorías</option>'+Object.keys(CATS).map(function(k){return '<option value="'+k+'"'+(invCat===k?' selected':'')+'>'+CATS[k]+'</option>';}).join('');
   var h='<h1>Inventario</h1><p class="sub">Publica, oculta y ajusta precio y stock sin usar Excel. Todo se ve al instante en la tienda.</p>'+
-   '<div class="bar"><div class="grp"><input class="field" id="invQ" type="search" placeholder="Buscar nombre o código" value="'+esc(invQ)+'" aria-label="Buscar"><select class="field" id="invCat" aria-label="Categoría">'+opts+'</select></div><button class="btn btn-primary" data-new="1">Nuevo producto</button></div>'+
+   '<div class="bar"><div class="grp"><input class="field" id="invQ" type="search" placeholder="Buscar nombre o código" value="'+esc(invQ)+'" aria-label="Buscar"><select class="field" id="invCat" aria-label="Categoría">'+opts+'</select></div><div class="grp"><button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button><button class="btn btn-primary" data-new="1">Nuevo producto</button></div></div>'+
    '<div class="tabs" role="group" aria-label="Filtrar por estado">'+F.map(function(f){return '<button class="tab" data-if="'+f[0]+'" aria-pressed="'+(invFilter===f[0])+'">'+f[1]+'<b>'+cnt[f[0]]+'</b></button>';}).join('')+'</div>'+
    '<div id="invTable"></div>';
   $('#v-inventario').innerHTML=h;
@@ -1332,7 +1334,7 @@ function drawInvTable(){
 function renderOrders(){
   var T=[['nuevo','Por confirmar'],['confirmado','Confirmados'],['entregado','Entregados'],['cobrar','Por cobrar'],['cancelado','Cancelados'],['todos','Todos']];
   var h='<h1>Pedidos</h1><p class="sub">Cada pedido llega a tu WhatsApp con su código (por ejemplo V-0003). Búscalo aquí, confírmalo y avanza el estado hasta entregarlo.</p>'+
-   '<div style="margin:-12px 0 18px"><button class="lnk" data-csv="orders" style="padding-left:0">Descargar pedidos en Excel (CSV)</button></div><div class="tabs" role="group" aria-label="Estado del pedido">'+T.map(function(t){var n=t[0]==='todos'?orders.length:t[0]==='cobrar'?orders.filter(function(o){return isSale(o)&&!o.paid;}).length:ordersBy(t[0]).length;return '<button class="tab" data-ot="'+t[0]+'" aria-pressed="'+(ordTab===t[0])+'">'+t[1]+'<b>'+n+'</b></button>';}).join('')+'</div>';
+   '<div style="margin:-8px 0 18px"><button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button></div><div class="tabs" role="group" aria-label="Estado del pedido">'+T.map(function(t){var n=t[0]==='todos'?orders.length:t[0]==='cobrar'?orders.filter(function(o){return isSale(o)&&!o.paid;}).length:ordersBy(t[0]).length;return '<button class="tab" data-ot="'+t[0]+'" aria-pressed="'+(ordTab===t[0])+'">'+t[1]+'<b>'+n+'</b></button>';}).join('')+'</div>';
   var l=orders.filter(function(o){return ordTab==='todos'||(ordTab==='cobrar'?isSale(o)&&!o.paid:o.status===ordTab);});
   if(!l.length){h+='<div class="empty"><strong>'+(orders.length?'No hay pedidos en este estado':'Aún no hay pedidos')+'</strong>'+(orders.length?'Revisa otra pestaña.':'Cuando un cliente envíe su carrito aparecerá aquí.')+'</div>';}
   else{h+='<div class="orders">'+l.map(function(o){
@@ -1451,7 +1453,7 @@ document.addEventListener('click',function(e){
   if(t.dataset.ap){anPeriod=t.dataset.ap;anSel=null;renderAnalytics();return;}
   if(t.dataset.ab!==undefined&&t.closest('#v-analitica')){anSel=+t.dataset.ab;renderAnalytics();return;}
   if(t.id==='anRefresh'){anData=null;renderAnalytics(true);return;}
-  if(t.dataset.csv){exportCsv(t.dataset.csv);return;}
+  if(t.dataset.xlsx){exportXlsx(t);return;}
   if(t.dataset.cu){toggleCustomer(+t.dataset.cu);return;}
   if(t.dataset.rst){if(!confirm('¿Crear una contraseña temporal para este cliente? La actual dejará de funcionar.'))return;api('/api/admin/customers/'+t.dataset.rst+'/reset',{}).then(function(r){if(r&&r.ok){cuTemp[t.dataset.rst]=r.temp;drawCustomers();}else toast((r&&r.error)||'No se pudo');});return;}
   if(t.id==='cuRefresh'){cuData=null;renderCustomers();return;}
@@ -1626,7 +1628,7 @@ function renderAnalytics(force){
   h+='<div class="an-grid"><div class="panel"><h2>Lo más vendido</h2>'+(tp.length?tp.map(function(k,i){return '<div class="row-simple"><div class="l"><span class="rk">'+(i+1)+'</span><div><b>'+esc(k)+'</b><small>'+uds(prod[k].q)+'</small></div></div><b>'+money(prod[k].a)+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div>'+
    '<div class="panel"><h2>Por categoría</h2>'+(tc.length?tc.map(function(k){return '<div class="cbar"><span>'+esc(catName(k))+'</span><div><i style="width:'+Math.round(cats[k]/cmax*100)+'%"></i></div><b>'+money(cats[k])+'</b></div>';}).join(''):'<p class="sub" style="margin:0">Sin ventas en este período.</p>')+'</div></div>'+
    '<div class="kpis kpis3"><div class="kpi"><small>Cobrado</small><b>'+money(cur.paid)+'</b><span class="kpi-sub">Pendiente de cobro: '+money(Math.max(0,cur.total-cur.paid))+'</span></div><div class="kpi"><small>Pedidos para regalo</small><b>'+cur.gifts+'</b></div><div class="kpi"><small>Clientes nuevos</small><b>'+cur.signups+'</b></div></div>'+
-   '<button class="lnk" data-csv="days" style="padding-left:0">Descargar ventas por día en Excel (CSV)</button>';
+   '<button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button>';
   el.innerHTML=h;
 }
 
@@ -1639,7 +1641,7 @@ function renderCustomers(){
   var spent=buyers.reduce(function(t,c){return t+c.spent;},0);
   el.innerHTML='<h1>Clientes</h1><p class="sub">Quién compra en tu tienda. Toca un cliente para ver su historial de pedidos.</p>'+
    '<div class="kpis"><div class="kpi"><small>Cuentas creadas</small><b>'+cuData.length+'</b></div><div class="kpi"><small>Ya compraron</small><b>'+buyers.length+'</b></div><div class="kpi"><small>Compran de nuevo</small><b>'+rec.length+'</b></div><div class="kpi"><small>Gasto promedio</small><b>'+money(buyers.length?spent/buyers.length:0)+'</b></div></div>'+
-   '<div class="bar"><div class="grp"><input class="field" id="cuQ" style="width:260px" type="search" placeholder="Buscar nombre o correo" value="'+esc(cuQ)+'" aria-label="Buscar cliente"></div><div class="grp"><button class="lnk" data-csv="customers">Descargar en Excel (CSV)</button><button class="btn btn-ghost btn-sm" id="cuRefresh">Actualizar</button></div></div><div id="cuList"></div>';
+   '<div class="bar"><div class="grp"><input class="field" id="cuQ" style="width:260px" type="search" placeholder="Buscar nombre o correo" value="'+esc(cuQ)+'" aria-label="Buscar cliente"></div><div class="grp"><button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button><button class="btn btn-ghost btn-sm" id="cuRefresh">Actualizar</button></div></div><div id="cuList"></div>';
   drawCustomers();
 }
 function drawCustomers(){
@@ -1655,15 +1657,149 @@ function drawCustomers(){
 function toggleCustomer(id){cuOpen[id]=!cuOpen[id];drawCustomers();
   if(cuOpen[id]&&!cuOrders[id])api('/api/admin/customers/'+id).then(function(r){cuOrders[id]=(r&&r.orders)||[];drawCustomers();});}
 
-/* ---------- exportar CSV (abre en Excel) ---------- */
-function exportCsv(kind){
-  var rows, name;
-  function go(){var csv='﻿'+rows.map(function(r){return r.map(function(v){v=String(v==null?'':v);return /[;"\n]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v;}).join(';');}).join('\n');
-    var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));a.download=name+'-'+dkey(Date.now())+'.csv';document.body.appendChild(a);a.click();a.remove();}
-  if(kind==='orders'){name='velora-pedidos';rows=[['Pedido','Fecha','Cliente','Correo','Entrega','Direccion','Estado','Cobrado','Regalo','Mensaje tarjeta','Productos','Total']].concat(orders.map(function(o){
-    return [o.id,fdt(o.ts),o.name,o.email||'',o.delivery==='envio'?'Envio':'Retiro',o.address||'',(STATUS[o.status]||[])[1],o.paid?'Si':'No',o.gift?'Si':'No',o.giftMsg||'',o.items.map(function(i){return i.qty+' x '+i.name;}).join(' | '),String(o.total).replace('.',',')];}));go();}
-  else if(kind==='days'){name='velora-ventas-por-dia';rows=[['Fecha','Pedidos','Ventas','Cobrado','Regalos']].concat((anData.days||[]).map(function(d){return [d.d,d.n,String(d.total).replace('.',','),String(d.paid).replace('.',','),d.gifts];}));go();}
-  else if(kind==='customers'){name='velora-clientes';rows=[['Nombre','Correo','Cliente desde','Pedidos','Gastado','Ultimo pedido']].concat(cuData.map(function(c){return [c.name,c.email,fdt(c.created_at),c.orders,String(c.spent).replace('.',','),c.last?fdt(c.last):''];}));go();}
+/* ---------- Excel (.xlsx) completo y ordenado, generado en el navegador ---------- */
+var XL=(function(){
+  var enc=new TextEncoder(), CRC=(function(){var t=[],c,n,k;for(n=0;n<256;n++){c=n;for(k=0;k<8;k++)c=c&1?0xEDB88320^(c>>>1):c>>>1;t[n]=c>>>0;}return t;})();
+  function crc(b){var c=0xFFFFFFFF;for(var i=0;i<b.length;i++)c=CRC[(c^b[i])&255]^(c>>>8);return (c^0xFFFFFFFF)>>>0;}
+  function zip(files){ // ZIP sin compresión (Excel lo abre sin problema)
+    var parts=[],central=[],off=0;
+    files.forEach(function(f){var nm=enc.encode(f[0]),d=enc.encode(f[1]),c=crc(d),h=new DataView(new ArrayBuffer(30));
+      h.setUint32(0,0x04034b50,true);h.setUint16(4,20,true);h.setUint16(6,0x0800,true);h.setUint16(8,0,true);h.setUint16(10,0,true);h.setUint16(12,0x21,true);
+      h.setUint32(14,c,true);h.setUint32(18,d.length,true);h.setUint32(22,d.length,true);h.setUint16(26,nm.length,true);h.setUint16(28,0,true);
+      parts.push(new Uint8Array(h.buffer),nm,d);
+      var e=new DataView(new ArrayBuffer(46));e.setUint32(0,0x02014b50,true);e.setUint16(4,20,true);e.setUint16(6,20,true);e.setUint16(8,0x0800,true);e.setUint16(10,0,true);
+      e.setUint16(12,0,true);e.setUint16(14,0x21,true);e.setUint32(16,c,true);e.setUint32(20,d.length,true);e.setUint32(24,d.length,true);e.setUint16(28,nm.length,true);e.setUint32(42,off,true);
+      central.push(new Uint8Array(e.buffer),nm);off+=30+nm.length+d.length;});
+    var cs=central.reduce(function(t,a){return t+a.length;},0),z=new DataView(new ArrayBuffer(22));
+    z.setUint32(0,0x06054b50,true);z.setUint16(8,files.length,true);z.setUint16(10,files.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+    return new Blob(parts.concat(central,[new Uint8Array(z.buffer)]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+  }
+  function x(v){return String(v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'');}
+  function col(i){var s='';i++;while(i){var m=(i-1)%26;s=String.fromCharCode(65+m)+s;i=(i-m-1)/26;}return s;}
+  // estilos: 1 encabezado, 2 texto, 3 dinero, 4 fecha y hora, 5 fecha, 6 entero, 7 título, 8 etiqueta, 9 dinero en negrita,
+  // 10 verde, 11 ámbar, 12 rojo, 13 texto largo, 14 entero en negrita, 15 subtítulo gris
+  var S='<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'+
+   '<numFmts count="4"><numFmt numFmtId="164" formatCode="&quot;$&quot;#,##0.00"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy hh:mm"/><numFmt numFmtId="166" formatCode="dd/mm/yyyy"/><numFmt numFmtId="167" formatCode="#,##0"/></numFmts>'+
+   '<fonts count="5"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF4A2F1A"/><name val="Calibri"/></font><font><sz val="10"/><color rgb="FF7A6A5A"/><name val="Calibri"/></font></fonts>'+
+   '<fills count="7"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF4A2F1A"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFF6EEE3"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFDECEA"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFF4DE"/></patternFill></fill><fill><patternFill patternType="solid"><fgColor rgb="FFEAF4EA"/></patternFill></fill></fills>'+
+   '<borders count="2"><border/><border><bottom style="thin"><color rgb="FFE5D8C6"/></bottom></border></borders>'+
+   '<cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="16">'+
+   '<xf/>'+
+   '<xf fontId="1" fillId="2" borderId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf>'+
+   '<xf borderId="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf numFmtId="165" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left" vertical="top"/></xf>'+
+   '<xf numFmtId="166" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment horizontal="left" vertical="top"/></xf>'+
+   '<xf numFmtId="167" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf fontId="3" applyFont="1"/>'+
+   '<xf fontId="2" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"/>'+
+   '<xf numFmtId="164" fontId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'+
+   '<xf fillId="6" borderId="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf fillId="5" borderId="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf fillId="4" borderId="1" applyFill="1" applyBorder="1"><alignment vertical="top"/></xf>'+
+   '<xf borderId="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>'+
+   '<xf numFmtId="167" fontId="2" borderId="1" applyNumberFormat="1" applyFont="1" applyBorder="1"/>'+
+   '<xf fontId="4" applyFont="1"/>'+
+   '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  // hoja: {name, cols:[ancho], rows:[[valor|{v,s}]], header:true, filter:true}
+  function sheet(sh){
+    var rows=sh.rows.map(function(r,ri){
+      var cells=r.map(function(c,ci){
+        if(c==null||c==='')return '';
+        var v=c,s=2; if(typeof c==='object'){v=c.v;s=c.s;} else if(typeof c==='number')s=6;
+        if(ri===0&&sh.header)s=1;
+        if(v==null||v==='')return s>2?'<c r="'+col(ci)+(ri+1)+'" s="'+s+'"/>':'';
+        return typeof v==='number'?'<c r="'+col(ci)+(ri+1)+'" s="'+s+'"><v>'+v+'</v></c>':'<c r="'+col(ci)+(ri+1)+'" s="'+s+'" t="inlineStr"><is><t xml:space="preserve">'+x(v)+'</t></is></c>';
+      }).join('');
+      return '<row r="'+(ri+1)+'"'+(ri===0&&sh.header?' ht="28" customHeight="1"':'')+'>'+cells+'</row>';
+    }).join('');
+    var last=col(sh.cols.length-1)+Math.max(1,sh.rows.length);
+    return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'+
+      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0"'+(sh.header?'':' showGridLines="0"')+'>'+(sh.header?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':'')+'</sheetView></sheetViews><sheetFormatPr defaultRowHeight="15"/>'+
+      '<cols>'+sh.cols.map(function(w,i){return '<col min="'+(i+1)+'" max="'+(i+1)+'" width="'+w+'" customWidth="1"/>';}).join('')+'</cols>'+
+      '<sheetData>'+rows+'</sheetData>'+(sh.filter&&sh.rows.length>1?'<autoFilter ref="A1:'+last+'"/>':'')+
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup orientation="landscape" fitToWidth="1" fitToHeight="0"/></worksheet>';
+  }
+  function book(sheets){
+    var f=[['[Content_Types].xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>'+
+        sheets.map(function(s,i){return '<Override PartName="/xl/worksheets/sheet'+(i+1)+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';}).join('')+'</Types>'],
+      ['_rels/.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>'],
+      ['xl/workbook.xml','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'+
+        sheets.map(function(s,i){return '<sheet name="'+x(s.name)+'" sheetId="'+(i+1)+'" r:id="rId'+(i+1)+'"/>';}).join('')+'</sheets><definedNames>'+
+        sheets.map(function(s,i){return s.filter&&s.rows.length>1?'<definedName name="_xlnm._FilterDatabase" localSheetId="'+i+'" hidden="1">\''+x(s.name)+'\'!$A$1:$'+col(s.cols.length-1)+'$'+s.rows.length+'</definedName>':'';}).join('')+'</definedNames></workbook>'],
+      ['xl/_rels/workbook.xml.rels','<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'+
+        sheets.map(function(s,i){return '<Relationship Id="rId'+(i+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'+(i+1)+'.xml"/>';}).join('')+
+        '<Relationship Id="rId'+(sheets.length+1)+'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>'],
+      ['xl/styles.xml',S]];
+    sheets.forEach(function(s,i){f.push(['xl/worksheets/sheet'+(i+1)+'.xml',sheet(s)]);});
+    return zip(f);
+  }
+  return {book:book};
+})();
+// fecha de Excel en hora de Ecuador (UTC-5)
+function xlDate(ts){return ts?Math.round(((ts-5*3600e3)/864e5+25569)*1e6)/1e6:null;}
+function r2(n){return Math.round((+n||0)*100)/100;}
+var XST={nuevo:'Por confirmar',confirmado:'Confirmado',entregado:'Entregado',cancelado:'Cancelado'};
+function buildWorkbook(d){
+  var ev={};d.events.forEach(function(e){(ev[e.order_id]=ev[e.order_id]||{})[e.what]=e.ts;});
+  var byOrder={},units={};d.items.forEach(function(i){(byOrder[i.order_id]=byOrder[i.order_id]||[]).push(i);units[i.order_id]=(units[i.order_id]||0)+i.qty;});
+  var sale=function(o){return o.status==='confirmado'||o.status==='entregado';};
+  var D=function(ts,s){return {v:xlDate(ts),s:s||4};}, M=function(n,s){return {v:r2(n),s:s||3};};
+  // Pedidos
+  var P=[['Pedido','Fecha','Cliente','Correo','Entrega','Dirección','Nota','Regalo','Mensaje de tarjeta','Estado','Cobro','Unidades','Total','Confirmado el','Entregado el','Cobrado el']];
+  d.orders.forEach(function(o){var e=ev[o.id]||{};
+    P.push([o.id,D(o.ts),o.name,o.email||'',o.delivery==='envio'?'Envío':'Retiro en tienda',{v:o.address||'',s:13},{v:o.note||'',s:13},o.gift?'Sí':'No',{v:o.gift_msg||'',s:13},
+      {v:XST[o.status]||o.status,s:o.status==='cancelado'?12:o.status==='nuevo'?11:2},
+      sale(o)?{v:o.paid?'Cobrado':'Pendiente',s:o.paid?10:11}:{v:'—',s:2},
+      units[o.id]||0,M(o.total),D(e['Confirmado']),D(e['Entregado']),D(o.paid?(e['Cobro registrado']||e['Marcado como cobrado']):null)]);});
+  // Productos vendidos (una fila por producto de cada pedido)
+  var V=[['Pedido','Fecha','Estado','Cliente','Código','Producto','Categoría','Cantidad','Precio unitario','Subtotal','Cuenta como venta']];
+  d.orders.forEach(function(o){(byOrder[o.id]||[]).forEach(function(i){
+    V.push([o.id,D(o.ts),XST[o.status]||o.status,o.name,i.code||'',i.name,i.cat?catName(i.cat):'',i.qty,M(i.price),M(i.qty*i.price),sale(o)?'Sí':'No']);});});
+  // Inventario
+  var I=[['Código','Producto','Categoría','Precio','Stock','Valor en stock','En la tienda','Foto','Alerta','Actualizado el']];
+  d.products.forEach(function(p){var al=p.stock<=0?'Agotado':p.stock<=LOW?'Poco stock':'OK';
+    I.push([p.code||'',p.name,catName(p.cat),M(p.price),p.stock,M(p.price*p.stock),p.pub?'Publicado':'Oculto',p.has_img?'Sí':'No',{v:al,s:al==='Agotado'?12:al==='Poco stock'?11:10},D(p.updated_at)]);});
+  // Clientes
+  var C=[['Nombre','Correo','Cliente desde','Pedidos','Total comprado','Cobrado','Por cobrar','Último pedido']];
+  d.customers.forEach(function(c){C.push([c.name,c.email,D(c.created_at,5),c.orders,M(c.spent),M(c.paid),M(c.spent-c.paid),D(c.last)]);});
+  // Ventas por mes
+  var mo={};d.orders.forEach(function(o){var k=new Date(o.ts-5*3600e3).toISOString().slice(0,7),m=mo[k]=mo[k]||{n:0,t:0,p:0,c:0,pend:0};
+    if(sale(o)){m.n++;m.t+=o.total;if(o.paid)m.p+=o.total;}else if(o.status==='cancelado')m.c++;else m.pend++;});
+  var MES=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+  var VM=[['Mes','Ventas','Vendido','Cobrado','Por cobrar','Ticket promedio','Por confirmar','Cancelados']];
+  Object.keys(mo).sort().forEach(function(k){var m=mo[k];VM.push([MES[+k.slice(5)-1].replace(/^./,function(c){return c.toUpperCase();})+' '+k.slice(0,4),m.n,M(m.t),M(m.p),M(m.t-m.p),M(m.n?m.t/m.n:0),m.pend,m.c]);});
+  // Resumen
+  var sales=d.orders.filter(sale),tot=sales.reduce(function(t,o){return t+o.total;},0),paid=sales.filter(function(o){return o.paid;}).reduce(function(t,o){return t+o.total;},0);
+  var cnt=function(st){return d.orders.filter(function(o){return o.status===st;}).length;};
+  var R=[[{v:'Velora Jewelry · Reporte de la tienda',s:7}],[{v:'Generado el '+new Date(d.at).toLocaleString('es-EC',{timeZone:'America/Guayaquil',dateStyle:'long',timeStyle:'short'})+' · datos completos desde el primer pedido',s:15}],[],
+    [{v:'Pedidos',s:8},{v:'',s:8}],['Pedidos totales',d.orders.length],['Por confirmar',cnt('nuevo')],['Confirmados',cnt('confirmado')],['Entregados',cnt('entregado')],['Cancelados',cnt('cancelado')],[],
+    [{v:'Dinero',s:8},{v:'',s:8}],['Vendido (confirmados + entregados)',M(tot,9)],['Cobrado',M(paid)],['Por cobrar',M(tot-paid)],['Ticket promedio',M(sales.length?tot/sales.length:0)],[],
+    [{v:'Tienda',s:8},{v:'',s:8}],['Clientes registrados',d.customers.length],['Productos publicados',d.products.filter(function(p){return p.pub;}).length],['Productos en total',d.products.length],
+    ['Unidades en stock',d.products.reduce(function(t,p){return t+Math.max(0,p.stock);},0)],['Valor del inventario',M(d.products.reduce(function(t,p){return t+Math.max(0,p.stock)*p.price;},0))],[],
+    [{v:'Venta = pedido confirmado o entregado. Los pedidos por confirmar y los cancelados no cuentan como venta.',s:15}]];
+  return XL.book([
+    {name:'Resumen',cols:[40,22],rows:R},
+    {name:'Pedidos',cols:[10,17,26,30,16,36,28,8,30,14,11,10,12,17,17,17],rows:P,header:true,filter:true},
+    {name:'Productos vendidos',cols:[10,17,14,26,12,36,18,10,15,12,17],rows:V,header:true,filter:true},
+    {name:'Inventario',cols:[12,38,18,12,9,15,13,8,13,17],rows:I,header:true,filter:true},
+    {name:'Clientes',cols:[28,32,15,10,16,13,13,17],rows:C,header:true,filter:true},
+    {name:'Ventas por mes',cols:[18,9,14,14,14,16,14,12],rows:VM,header:true,filter:true}]);
+}
+var exporting=false;
+function exportXlsx(btn){
+  if(exporting)return; exporting=true; var lbl=btn&&btn.innerHTML; if(btn){btn.disabled=true;btn.textContent='Preparando Excel…';}
+  function done(msg){exporting=false;if(btn){btn.disabled=false;btn.innerHTML=lbl;}if(msg)toast(msg);}
+  function run(){
+    api('/api/admin/export').then(function(d){
+      if(!d||!d.ok)return done((d&&d.error)||'No se pudo preparar el Excel. Intenta de nuevo.');
+      try{var blob=buildWorkbook(d),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='velora-reporte-'+dkey(Date.now())+'.xlsx';document.body.appendChild(a);a.click();a.remove();setTimeout(function(){URL.revokeObjectURL(a.href);},4000);
+        done('Excel descargado: '+d.orders.length+' pedidos, '+d.products.length+' productos y '+d.customers.length+' clientes.');}
+      catch(e){done('No se pudo crear el Excel.');}
+    });
+  }
+  // primero guarda cualquier cambio pendiente, para que el Excel tenga exactamente lo que ves
+  var t0=Date.now();(function wait(){if(!syncing&&!hasPending())return run();if(!syncing)save();if(Date.now()-t0>15000)return done('Hay cambios sin guardar. Revisa tu conexión e intenta de nuevo.');setTimeout(wait,300);})();
 }
 
 /* ---------- mis pedidos (cliente) ---------- */

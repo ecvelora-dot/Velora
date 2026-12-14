@@ -438,6 +438,26 @@ async function customers(env) {
   return json({ ok: true, customers: results });
 }
 
+// Exportación completa para el Excel: todo el historial en una sola ida a la base (5 consultas en lote).
+// Sin fotos (solo si tiene o no) para que la respuesta sea liviana.
+async function exportAll(env) {
+  const [o, i, e, p, c] = await env.DB.batch([
+    env.DB.prepare(`SELECT o.id,o.ts,o.name,u.email,o.delivery,o.address,o.note,o.gift,o.gift_msg,o.status,o.paid,o.total
+      FROM orders o LEFT JOIN users u ON u.id = o.user_id ORDER BY o.ts LIMIT 50000`),
+    env.DB.prepare(`SELECT i.order_id,i.product_id,i.name,i.qty,i.price,p.code,p.cat
+      FROM order_items i LEFT JOIN products p ON p.id = i.product_id`),
+    env.DB.prepare(`SELECT order_id, what, MAX(ts) ts FROM order_events
+      WHERE what IN ('Confirmado','Entregado','Cancelado','Cobro registrado','Marcado como cobrado') GROUP BY order_id, what`),
+    env.DB.prepare(`SELECT id,code,name,cat,price,stock,pub,updated_at,(img IS NOT NULL AND img <> '') AS has_img FROM products ORDER BY cat, name`),
+    env.DB.prepare(`SELECT u.name,u.email,u.created_at,COUNT(o.id) orders,
+        ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') THEN o.total END),0),2) spent,
+        ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') AND o.paid = 1 THEN o.total END),0),2) paid,
+        MAX(o.ts) last
+      FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.role = 'cliente' GROUP BY u.id ORDER BY u.created_at`),
+  ]);
+  return json({ ok: true, at: Date.now(), orders: o.results, items: i.results, events: e.results, products: p.results, customers: c.results });
+}
+
 async function customerOrders(env, userId) {
   const [o, i, e] = await Promise.all([
     env.DB.prepare('SELECT id,ts,status,paid,total,delivery,address,gift,gift_msg FROM orders WHERE user_id = ? ORDER BY ts DESC LIMIT 100').bind(userId).all(),
@@ -507,6 +527,7 @@ export default {
         if (path === '/api/admin/sync' && req.method === 'POST') return await adminSync(req, env);
         if (path === '/api/admin/analytics' && req.method === 'GET') return await analytics(env);
         if (path === '/api/admin/customers' && req.method === 'GET') return await customers(env);
+        if (path === '/api/admin/export' && req.method === 'GET') return await exportAll(env);
         const m = /^\/api\/admin\/customers\/(\d+)$/.exec(path);
         if (m && req.method === 'GET') return json({ ok: true, orders: await customerOrders(env, +m[1]) });
         const rp = /^\/api\/admin\/customers\/(\d+)\/reset$/.exec(path);
