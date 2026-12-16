@@ -485,13 +485,32 @@ async function cleanup(env) {
 /* ---------- SEO y buscadores con IA: páginas generadas desde la base (sin JavaScript) ---------- */
 const SITE = 'https://joyas.luxe';
 const CAT_INFO = {
-  'anillos-mujer': ['Anillos para mujer', 'Anillo para mujer de acero inoxidable'],
-  'anillos-hombre': ['Anillos para hombre', 'Anillo para hombre de acero inoxidable'],
-  'cinturones': ['Cinturones', 'Cinturón de moda'],
-  'gafas': ['Gafas de sol', 'Gafas de sol'],
-  'navidad': ['Navidad', 'Accesorio navideño para regalar'],
-  'juguetes': ['Juguetes y más', 'Juguete y regalo'],
+  'anillos-mujer': ['Anillos para mujer', 'Anillo para mujer de acero inoxidable', 'Anillos para mujer de acero inoxidable',
+    'Anillos para mujer de acero inoxidable: dorados, plateados y bicolor, alianzas con solitario y diseños con circones. No se oxidan con el uso diario.'],
+  'anillos-hombre': ['Anillos para hombre', 'Anillo para hombre de acero inoxidable', 'Anillos para hombre de acero inoxidable',
+    'Anillos para hombre de acero inoxidable: de cadena, con cruz grabada y estilo greca. Resistentes y para uso diario.'],
+  'cinturones': ['Cinturones', 'Cinturón de moda', 'Cinturones de cadena y de moda',
+    'Cinturones de cadena dorados, con medallón, flor calada o aros: el accesorio que completa tu outfit.'],
+  'gafas': ['Gafas de sol', 'Gafas de sol', 'Gafas de sol',
+    'Gafas de sol cuadradas, de carey, espejadas, deportivas y de marco blanco.'],
+  'navidad': ['Navidad', 'Accesorio navideño para regalar', 'Accesorios y regalos de Navidad',
+    'Prendedores y llaveros navideños con dijes de temporada: detalles pequeños, dorados y listos para regalar.'],
+  'juguetes': ['Juguetes y más', 'Juguete y regalo', 'Juguetes y regalos',
+    'Juguetes y regalos para sorprender: discos voladores, sets de dinosaurios, tazas y juegos de madera.'],
 };
+const catH1 = (c) => (CAT_INFO[c] || [c, c, c])[2];
+const catIntro = (c) => (CAT_INFO[c] || [c, c, c, ''])[3];
+const FAQ = [
+  ['¿Dónde comprar joyas de acero inoxidable en Ecuador?', 'En Velora Jewelry (joyas.luxe), tienda en línea de joyas de acero inoxidable y accesorios. Eliges tus productos, armas el carrito y envías el pedido por WhatsApp; te confirmamos disponibilidad, pago y entrega.'],
+  ['¿Las joyas de acero inoxidable se oxidan o se ponen negras?', 'El acero inoxidable resiste la oxidación y no deja la piel verde con el uso diario. Para que el color dorado dure más, evita perfumes, cloro y productos de limpieza sobre la joya.'],
+  ['¿Cómo hago mi pedido?', 'Agregas los productos al carrito, completas tu nombre y envías el pedido. Se abre WhatsApp con todo escrito para que solo lo mandes.'],
+  ['¿Hacen envíos?', 'Puedes elegir retiro o envío al hacer el pedido. Si es envío, escribes tu ciudad y sector, y por WhatsApp te confirmamos el costo.'],
+  ['¿Cómo pago?', 'La forma de pago te la confirmamos por WhatsApp, junto con la disponibilidad de tus productos.'],
+  ['¿Puedo enviarlo como regalo?', 'Sí. Al hacer el pedido marca "Es para regalo" y escribe el mensaje para la tarjeta; lo preparamos para regalar.'],
+  ['¿En qué moneda están los precios?', 'En dólares (USD). Cada producto muestra su precio y en joyas.luxe/catalogo ves todos los precios por categoría.'],
+];
+const faqLd = () => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+const priceRange = (list) => { const v = list.map((p) => p.price); return [Math.min(...v), Math.max(...v)]; };
 const catLabel = (c) => (CAT_INFO[c] || [c])[0];
 const catDesc = (c) => (CAT_INFO[c] || [c, c])[1];
 const h = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -509,59 +528,82 @@ async function seoData(env) {
 const absImg = (p) => (p.img ? (p.img.startsWith('http') ? p.img : SITE + p.img) : '');
 const waLink = (s, text) => 'https://wa.me/' + (s.wa || '593991793896') + '?text=' + encodeURIComponent(text);
 
-function catalogPage({ products, s }) {
+function catalogPage({ products, s }, only) {
+  const all = products;
+  if (only) products = products.filter((p) => p.cat === only);
   const groups = {};
   for (const p of products) (groups[p.cat] ||= []).push(p);
+  const allGroups = {};
+  for (const p of all) (allGroups[p.cat] ||= []).push(p);
   const place = s.city ? s.city + ', Ecuador' : 'Ecuador';
-  const ld = {
-    '@context': 'https://schema.org',
-    '@type': 'ItemList',
-    name: 'Catálogo de Velora Jewelry',
-    numberOfItems: products.length,
-    itemListElement: products.map((p, i) => ({
-      '@type': 'ListItem', position: i + 1,
-      item: {
-        '@type': 'Product', '@id': SITE + '/catalogo#' + p.id, name: p.name, sku: p.code || p.id,
-        description: p.desc || catDesc(p.cat) + '. ' + p.name + '.', category: catLabel(p.cat),
-        ...(p.img ? { image: absImg(p) } : {}),
-        brand: { '@type': 'Brand', name: 'Velora Jewelry' },
-        offers: {
-          '@type': 'Offer', price: (Math.round(p.price * 100) / 100).toFixed(2), priceCurrency: 'USD',
-          availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
-          url: SITE + '/catalogo#' + p.id, seller: { '@id': SITE + '/#tienda' },
-          areaServed: { '@type': 'Country', name: 'Ecuador' },
-        },
-      },
-    })),
-  };
-  const crumbs = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'Inicio', item: SITE + '/' },
-    { '@type': 'ListItem', position: 2, name: 'Catálogo', item: SITE + '/catalogo' }] };
-  const sections = Object.keys(groups).map((c) => `<section id="${h(c)}"><h2>${h(catLabel(c))}</h2><ul>` +
+  const path = only ? '/catalogo/' + only : '/catalogo';
+  const title = only ? `${catH1(only)} en ${s.city || 'Ecuador'} | Velora` : 'Catálogo de joyas de acero inoxidable y precios | Velora Jewelry Ecuador';
+  const [lo, hi] = products.length ? priceRange(products) : [0, 0];
+  const desc = only
+    ? `${catH1(only)} desde ${usd(lo)}. ${products.length} modelos con foto y precio. Pide por WhatsApp con retiro o envío en ${place}.`
+    : `Catálogo completo con precios: ${Object.keys(groups).map(catLabel).join(', ').toLowerCase()}. ${products.length} productos desde ${usd(lo)}. Pide por WhatsApp en ${place}.`;
+  const updated = new Date(Math.max(...all.map((p) => p.updated || 0), Date.now() - 864e5)).toLocaleDateString('es-EC', { timeZone: 'America/Guayaquil', day: 'numeric', month: 'long', year: 'numeric' });
+  const store = { '@type': 'OnlineStore', '@id': SITE + '/#tienda', name: 'Velora Jewelry', url: SITE + '/',
+    areaServed: { '@type': 'Country', name: 'Ecuador' },
+    ...(s.city ? { address: { '@type': 'PostalAddress', addressLocality: s.city, addressCountry: 'EC' } } : {}),
+    contactPoint: { '@type': 'ContactPoint', contactType: 'ventas', telephone: '+' + (s.wa || '593991793896'), availableLanguage: 'es' } };
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'CollectionPage', name: only ? catH1(only) : 'Catálogo de Velora Jewelry', url: SITE + path, inLanguage: 'es-EC', isPartOf: { '@id': SITE + '/#web' }, about: store,
+      mainEntity: { '@type': 'ItemList', numberOfItems: products.length, itemListElement: products.map((p, i) => ({
+        '@type': 'ListItem', position: i + 1,
+        item: { '@type': 'Product', '@id': SITE + '/catalogo#' + p.id, name: p.name, sku: p.code || p.id,
+          description: p.desc || catDesc(p.cat) + '. ' + p.name + '.', category: catLabel(p.cat),
+          ...(p.img ? { image: absImg(p) } : {}), brand: { '@type': 'Brand', name: 'Velora Jewelry' },
+          offers: { '@type': 'Offer', price: (Math.round(p.price * 100) / 100).toFixed(2), priceCurrency: 'USD',
+            availability: p.stock > 0 ? 'https://schema.org/InStock' : 'https://schema.org/OutOfStock',
+            url: SITE + path + '#' + p.id, seller: { '@id': SITE + '/#tienda' }, areaServed: { '@type': 'Country', name: 'Ecuador' } } } })) } },
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Inicio', item: SITE + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Catálogo', item: SITE + '/catalogo' },
+      ...(only ? [{ '@type': 'ListItem', position: 3, name: catLabel(only), item: SITE + path }] : [])] },
+    faqLd(),
+  ];
+  const nav = '<nav class="cats" aria-label="Categorías"><a href="/catalogo"' + (only ? '' : ' aria-current="page"') + '>Todo</a>' +
+    Object.keys(CAT_INFO).filter((c) => allGroups[c]).map((c) => `<a href="/catalogo/${c}"${only === c ? ' aria-current="page"' : ''}>${h(catLabel(c))}</a>`).join('') + '</nav>';
+  const prices = '<table><caption>Precios por categoría (USD)</caption><thead><tr><th>Categoría</th><th>Modelos</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>' +
+    Object.keys(CAT_INFO).filter((c) => allGroups[c]).map((c) => { const [a, b] = priceRange(allGroups[c]); return `<tr><td><a href="/catalogo/${c}">${h(catLabel(c))}</a></td><td>${allGroups[c].length}</td><td>${usd(a)}</td><td>${usd(b)}</td></tr>`; }).join('') + '</tbody></table>';
+  const sections = Object.keys(CAT_INFO).filter((c) => groups[c]).map((c) => `<section id="${h(c)}">${only ? '' : `<h2><a href="/catalogo/${c}">${h(catLabel(c))}</a></h2>`}<ul>` +
     groups[c].map((p) => `<li id="${h(p.id)}">` +
       (p.img ? `<img src="${h(p.img)}" alt="${h(p.name + ' · ' + catLabel(p.cat))}" width="160" height="160" loading="lazy">` : '<span class="ph">Foto próximamente</span>') +
       `<div><h3>${h(p.name)}</h3><p>${h(p.desc || catDesc(p.cat))}</p><p class="pr">${usd(p.price)} <span>${p.stock > 0 ? 'Disponible' : 'Agotado'}</span></p>` +
       `<a href="${h(waLink(s, 'Hola Velora, me interesa: ' + p.name + ' (' + usd(p.price) + ')'))}" rel="nofollow">Pedir por WhatsApp</a></div></li>`).join('') +
     '</ul></section>').join('');
+  const faq = '<section class="faq"><h2>Preguntas frecuentes</h2>' + FAQ.map(([q, a]) => `<details><summary>${h(q)}</summary><p>${h(a)}</p></details>`).join('') + '</section>';
   return `<!DOCTYPE html><html lang="es-EC"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Catálogo de joyas de acero inoxidable y precios | Velora Jewelry Ecuador</title>
-<meta name="description" content="Catálogo completo con precios: ${h(Object.keys(groups).map(catLabel).join(', ').toLowerCase())}. ${products.length} productos. Pide por WhatsApp con retiro o envío en ${h(place)}.">
-<link rel="canonical" href="${SITE}/catalogo"><meta name="robots" content="index, follow, max-image-preview:large">
-<meta property="og:type" content="website"><meta property="og:url" content="${SITE}/catalogo"><meta property="og:title" content="Catálogo Velora Jewelry · joyas de acero inoxidable"><meta property="og:image" content="${SITE}/img/og.jpg"><meta property="og:locale" content="es_EC">
+<title>${h(title)}</title>
+<meta name="description" content="${h(desc)}">
+<link rel="canonical" href="${SITE}${path}"><meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="alternate" hreflang="es-EC" href="${SITE}${path}">
+<meta property="og:type" content="website"><meta property="og:site_name" content="Velora Jewelry"><meta property="og:url" content="${SITE}${path}"><meta property="og:title" content="${h(title)}"><meta property="og:description" content="${h(desc)}"><meta property="og:image" content="${SITE}/img/og.jpg"><meta property="og:locale" content="es_EC">
 <meta name="geo.region" content="EC"><meta name="geo.placename" content="${h(place)}"><meta name="theme-color" content="#FBF5EC">
-<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>
-<script type="application/ld+json">${JSON.stringify(crumbs)}</script>
+${ld.map((x) => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`).join('\n')}
 <style>body{margin:0;background:#FBF5EC;color:#3B2716;font:16px/1.55 system-ui,-apple-system,'Segoe UI',sans-serif}main{max-width:980px;margin:0 auto;padding:28px 20px 60px}
-a{color:#7A5320}h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:600;line-height:1.15}h1{font-size:34px;margin:8px 0 10px}h2{font-size:26px;margin:36px 0 12px;border-bottom:1px solid #E4D5C0;padding-bottom:8px}h3{font-size:18px;margin:0 0 4px}
-nav{font-size:14px}.lead{color:#76624E;max-width:62ch}ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}li{display:flex;gap:16px;align-items:flex-start;background:#FFFCF7;border:1px solid #E4D5C0;border-radius:14px;padding:12px}
+a{color:#7A5320}h1,h2,h3{font-family:Georgia,'Times New Roman',serif;font-weight:600;line-height:1.15}h1{font-size:34px;margin:8px 0 10px}h2{font-size:26px;margin:36px 0 12px;border-bottom:1px solid #E4D5C0;padding-bottom:8px}h2 a{color:inherit;text-decoration:none}h3{font-size:18px;margin:0 0 4px}
+.crumbs{font-size:14px}.lead{color:#76624E;max-width:66ch}.upd{font-size:13px;color:#76624E}
+.cats{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 6px}.cats a{padding:8px 14px;border:1px solid #C9AE86;border-radius:999px;text-decoration:none;font-size:14px;color:#3B2716;background:#FFFCF7}.cats a[aria-current]{background:#4A2F1A;border-color:#4A2F1A;color:#FBF5EC}
+ul{list-style:none;padding:0;margin:0;display:grid;gap:12px}li{display:flex;gap:16px;align-items:flex-start;background:#FFFCF7;border:1px solid #E4D5C0;border-radius:14px;padding:12px}
 li img,.ph{width:110px;height:110px;object-fit:cover;border-radius:10px;flex:none;background:#F6EBDC}.ph{display:grid;place-items:center;font-size:12px;color:#76624E;text-align:center}li p{margin:0 0 4px;color:#76624E;font-size:14px}
-.pr{font-weight:600;color:#3B2716!important;font-size:16px!important}.pr span{font-weight:400;font-size:13px;color:#76624E}li a{font-weight:600;font-size:14px}.cta{display:inline-block;margin-top:14px;background:#4A2F1A;color:#FBF5EC;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600}
-footer{margin-top:44px;font-size:14px;color:#76624E}</style></head><body><main>
-<nav aria-label="Ruta"><a href="/">Inicio</a> › Catálogo</nav>
-<h1>Catálogo de Velora Jewelry</h1>
-<p class="lead">Joyas de acero inoxidable y accesorios en ${h(place)}: anillos para mujer y hombre, alianzas, cinturones, gafas de sol y regalos. Precios en dólares (USD). Haz tu pedido por WhatsApp y te confirmamos disponibilidad, pago y entrega (retiro o envío).</p>
+.pr{font-weight:600;color:#3B2716!important;font-size:16px!important}.pr span{font-weight:400;font-size:13px;color:#76624E}li a{font-weight:600;font-size:14px}
+.cta{display:inline-block;margin-top:14px;background:#4A2F1A;color:#FBF5EC;padding:12px 22px;border-radius:999px;text-decoration:none;font-weight:600}
+table{width:100%;border-collapse:collapse;margin:26px 0 6px;background:#FFFCF7;border:1px solid #E4D5C0;border-radius:14px;overflow:hidden;font-size:15px}caption{text-align:left;font-weight:600;padding:0 0 8px;font-family:Georgia,serif;font-size:19px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #EFE3D2}th{background:#F3E6D3;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:#76624E}tr:last-child td{border-bottom:0}
+.faq details{background:#FFFCF7;border:1px solid #E4D5C0;border-radius:12px;padding:12px 16px;margin-bottom:8px}.faq summary{font-weight:600;cursor:pointer}.faq p{margin:8px 0 0;color:#76624E}
+footer{margin-top:44px;font-size:14px;color:#76624E}@media(max-width:600px){h1{font-size:28px}li img,.ph{width:88px;height:88px}th,td{padding:8px}}</style></head><body><main>
+<nav class="crumbs" aria-label="Ruta"><a href="/">Inicio</a> › ${only ? `<a href="/catalogo">Catálogo</a> › ${h(catLabel(only))}` : 'Catálogo'}</nav>
+<h1>${only ? h(catH1(only)) : 'Catálogo de Velora Jewelry'}</h1>
+<p class="lead">${only ? h(catIntro(only)) + ` Precios desde ${usd(lo)} hasta ${usd(hi)} (USD). Haz tu pedido por WhatsApp con retiro o envío en ${h(place)}.`
+    : `Joyas de acero inoxidable y accesorios en ${h(place)}: anillos para mujer y hombre, alianzas, cinturones, gafas de sol y regalos. Precios en dólares (USD). Haz tu pedido por WhatsApp y te confirmamos disponibilidad, pago y entrega (retiro o envío).`}</p>
+<p class="upd">Precios y disponibilidad actualizados al ${h(updated)}.</p>
 <a class="cta" href="/">Comprar en la tienda</a>
+${nav}
+${only ? '' : prices}
 ${sections}
+${faq}
 <footer><p><b>Velora Jewelry</b> · Un detalle que brilla contigo. · <a href="/">joyas.luxe</a> · <a href="${h(waLink(s, 'Hola Velora'))}" rel="nofollow">WhatsApp</a>${s.ig ? ' · <a href="https://instagram.com/' + h(String(s.ig).replace(/^@/, '')) + '">Instagram</a>' : ''}</p></footer>
 </main></body></html>`;
 }
@@ -570,45 +612,60 @@ function llmsTxt({ products, s }) {
   const groups = {};
   for (const p of products) (groups[p.cat] ||= []).push(p);
   const place = s.city ? s.city + ', Ecuador' : 'Ecuador';
+  const cats = Object.keys(CAT_INFO).filter((c) => groups[c]);
   return `# Velora Jewelry
 
-> Tienda en línea de joyas de acero inoxidable y accesorios en ${place}. Vende anillos para mujer y hombre, alianzas, cinturones, gafas de sol y regalos. Los clientes arman su carrito en ${SITE} y envían el pedido por WhatsApp; la tienda confirma disponibilidad, forma de pago y entrega (retiro o envío).
+> Velora Jewelry (${SITE}) es una tienda en línea de joyas de acero inoxidable y accesorios en ${place}. Vende anillos para mujer y hombre, alianzas, cinturones, gafas de sol y regalos, con precios en dólares (USD). Los clientes arman su carrito en la web y envían el pedido por WhatsApp; la tienda confirma disponibilidad, forma de pago y entrega (retiro o envío).
 
 ## Datos clave
+- Nombre: Velora Jewelry (también "Velora")
 - Sitio: ${SITE}
 - Catálogo completo con precios: ${SITE}/catalogo
 - WhatsApp de pedidos: +${s.wa || '593991793896'} (${waLink(s, 'Hola Velora')})
 - Moneda: dólares (USD)
 - Área de atención: ${place}${s.hours ? '\n- Horario: ' + s.hours : ''}${s.ig ? '\n- Instagram: ' + s.ig : ''}${s.pay ? '\n- Formas de pago: ' + s.pay : ''}${s.ship ? '\n- Envíos: ' + s.ship : ''}
+- Opción de regalo: el cliente marca "Es para regalo" y escribe el mensaje de la tarjeta
+
+## Precios por categoría (USD)
+${cats.map((c) => { const [a, b] = priceRange(groups[c]); return `- ${catLabel(c)}: ${groups[c].length} modelos, de ${usd(a)} a ${usd(b)} (${SITE}/catalogo/${c})`; }).join('\n')}
 
 ## Cómo comprar
 1. Elegir productos en ${SITE} y agregarlos al carrito.
 2. Crear una cuenta o ingresar, escribir el nombre y elegir retiro o envío.
 3. Enviar el pedido por WhatsApp; la tienda confirma disponibilidad, pago y costo de envío.
 
+## Preguntas frecuentes
+${FAQ.map(([q, a]) => `- ${q} ${a}`).join('\n')}
+
 ## Productos (${products.length}, precios actualizados)
-${Object.keys(groups).map((c) => `\n### ${catLabel(c)}\n` + groups[c].map((p) => `- ${p.name}: ${usd(p.price)}${p.stock > 0 ? '' : ' (agotado)'}`).join('\n')).join('\n')}
+${cats.map((c) => `\n### ${catLabel(c)}\n` + groups[c].map((p) => `- ${p.name}: ${usd(p.price)}${p.stock > 0 ? '' : ' (agotado)'}`).join('\n')).join('\n')}
 `;
 }
 
 function sitemap({ products }) {
   const last = new Date(Math.max(Date.now() - 864e5 * 30, ...products.map((p) => p.updated || 0))).toISOString().slice(0, 10);
-  const imgs = products.filter((p) => p.img).map((p) => `<image:image><image:loc>${h(absImg(p))}</image:loc><image:title>${h(p.name)}</image:title></image:image>`).join('');
+  const groups = {};
+  for (const p of products) (groups[p.cat] ||= []).push(p);
+  const img = (list) => list.filter((p) => p.img).map((p) => `<image:image><image:loc>${h(absImg(p))}</image:loc><image:title>${h(p.name)}</image:title></image:image>`).join('');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 <url><loc>${SITE}/</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority><image:image><image:loc>${SITE}/img/og.jpg</image:loc><image:title>Velora Jewelry</image:title></image:image></url>
-<url><loc>${SITE}/catalogo</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.9</priority>${imgs}</url>
+<url><loc>${SITE}/catalogo</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
+${Object.keys(CAT_INFO).filter((c) => groups[c]).map((c) => `<url><loc>${SITE}/catalogo/${c}</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.8</priority>${img(groups[c])}</url>`).join('\n')}
 </urlset>`;
 }
 
-// Responde /catalogo, /llms.txt y /sitemap.xml. Se guardan 10 minutos en la caché de Cloudflare para no consultar la base en cada visita.
+// Responde /catalogo, /catalogo/<categoría>, /llms.txt y /sitemap.xml. Se guardan 10 minutos en la caché de Cloudflare para no consultar la base en cada visita.
 async function seoRoute(req, env, ctx, path) {
   const cache = caches.default;
   const key = new Request(new URL(path, SITE).toString(), { method: 'GET' });
   const hit = await cache.match(key);
   if (hit) return hit;
   const data = await seoData(env);
-  const [body, type] = path === '/catalogo' ? [catalogPage(data), 'text/html; charset=utf-8']
+  const cat = path.startsWith('/catalogo/') ? path.slice(10) : null;
+  if (cat !== null && !(CAT_INFO[cat] && data.products.some((p) => p.cat === cat)))
+    return new Response('Categoría no encontrada. Mira el catálogo completo en /catalogo', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
+  const [body, type] = path.startsWith('/catalogo') ? [catalogPage(data, cat), 'text/html; charset=utf-8']
     : path === '/llms.txt' ? [llmsTxt(data), 'text/plain; charset=utf-8']
     : [sitemap(data), 'application/xml; charset=utf-8'];
   const res = new Response(body, { headers: { 'content-type': type, 'cache-control': 'public, max-age=600', 'x-content-type-options': 'nosniff' } });
@@ -621,7 +678,7 @@ export default {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const path = url.pathname;
-    if ((path === '/catalogo' || path === '/llms.txt' || path === '/sitemap.xml') && (req.method === 'GET' || req.method === 'HEAD') && env.DB) {
+    if ((path === '/catalogo' || /^\/catalogo\/[a-z-]+$/.test(path) || path === '/llms.txt' || path === '/sitemap.xml') && (req.method === 'GET' || req.method === 'HEAD') && env.DB) {
       try { return await seoRoute(req, env, ctx, path); } catch (e) { return new Response('No disponible por el momento.', { status: 503 }); }
     }
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
