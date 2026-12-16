@@ -9,10 +9,10 @@ with sync_playwright() as p:
     wa=[]; ctx.on('request',lambda r: wa.append(r.url) if 'wa.me' in r.url else None)
     # admin pone un precio "difícil" para probar redondeo
     pg.goto('http://localhost:8787/'); pg.wait_for_selector('#grid [data-add]')
-    pg.click('#hdrAcc'); pg.wait_for_selector('#authModal.on'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
+    pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
     pg.evaluate("fetch('/api/admin/state').then(r=>r.json()).then(j=>{var p=j.products.find(x=>x.id==='pr7');p.price=3.333;p._base=p.stock;return fetch('/api/admin/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({products:[p]})})})"); pg.wait_for_timeout(800)
     pg.click('#outBtn'); pg.wait_for_timeout(800)
-    pg.click('#hdrAcc'); pg.wait_for_selector('#authModal.on'); pg.click('#aSwap'); pg.fill('#aform [name=name]','Alejandro'); pg.fill('#aform [name=email]','ale%d@x.com'%int(time.time())); pg.fill('#aform [name=password]','claveAle123'); pg.click('#aGo'); pg.wait_for_timeout(1500)
+    pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.click('#aSwap'); pg.fill('#aform [name=name]','Alejandro'); pg.fill('#aform [name=email]','ale%d@x.com'%int(time.time())); pg.fill('#aform [name=password]','claveAle123'); pg.click('#aGo'); pg.wait_for_timeout(1500)
     cat={x['id']:x for x in pg.evaluate("fetch('/api/catalog').then(r=>r.json()).then(j=>j.products)")}
     ok(cat['pr7']['price']==3.33,'precio 3.333 escrito en el panel se guarda como 3.33')
     for n,case in enumerate(CASES):

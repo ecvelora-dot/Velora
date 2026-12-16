@@ -721,7 +721,7 @@ td .low{margin-left:6px}
       <a href="#preguntas">Preguntas</a>
       <a href="#" id="navWA" target="_blank" rel="noopener">Contáctanos</a>
     </nav>
-    <div class="hdr-act"><button class="btn btn-ghost btn-sm hidden" id="hdrOrders">Mis pedidos</button><button class="btn btn-ghost btn-sm" id="hdrAcc">Ingresar</button><button class="icbtn" id="hdrMe" aria-label="Mi cuenta" aria-haspopup="true" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></button><button class="btn btn-ghost btn-sm cart-btn" id="openCart" aria-label="Carrito"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><span class="cart-lbl">Carrito</span> <span class="cart-count" id="cartCount">0</span></button><div class="memenu" id="meMenu" role="menu" hidden><p class="mm-who" id="mmWho"></p><button role="menuitem" id="mmOrders">Mis pedidos</button><button role="menuitem" id="mmOut">Salir</button></div></div>
+    <div class="hdr-act"><button class="btn btn-ghost btn-sm hidden" id="hdrOrders">Mis pedidos</button><button class="btn btn-ghost btn-sm hidden" id="hdrAcc">Salir</button><button class="icbtn hidden" id="hdrMe" aria-label="Mi cuenta" aria-haspopup="true" aria-expanded="false"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg></button><button class="btn btn-ghost btn-sm cart-btn" id="openCart" aria-label="Carrito"><svg class="ic" aria-hidden="true"><use href="#i-bag"/></svg><span class="cart-lbl">Carrito</span> <span class="cart-count" id="cartCount">0</span></button><div class="memenu" id="meMenu" role="menu" hidden><p class="mm-who" id="mmWho"></p><button role="menuitem" id="mmOrders">Mis pedidos</button><button role="menuitem" id="mmOut">Salir</button></div></div>
   </div></header>
 
   <main id="tienda">
@@ -1854,7 +1854,7 @@ function loadAdmin(){return api('/api/admin/state').then(function(r){
   return false;
 });}
 function syncWho(){
-  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',isAdmin());$('#hdrOrders').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('hidden',isAdmin());$('#hdrMe').classList.toggle('on',!!me);meMenu(false);
+  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',!me||isAdmin());$('#hdrOrders').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('on',!!me);meMenu(false);
   $('#accBtn').classList.toggle('hidden',!!me);$('#adminSeg').classList.toggle('hidden',!isAdmin());$('#bell').classList.toggle('hidden',!isAdmin());if(!isAdmin()){stopPulse();document.title=BASE_TITLE;}$('#outBtn').classList.toggle('hidden',!me);
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }

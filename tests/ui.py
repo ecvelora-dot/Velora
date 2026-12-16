@@ -4,7 +4,7 @@ R={'ok':0,'fail':0}
 def ok(c,m): R['ok' if c else 'fail']+=1; print(('OK    ' if c else 'FALLA ')+m)
 B='http://localhost:8787/'
 def admin_login(pg):
-    pg.click('#hdrAcc'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
+    pg.click('#toAdmin'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':1366,'height':900}); pg=ctx.new_page()
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
