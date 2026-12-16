@@ -285,6 +285,13 @@ body{--bar:60px}body.nobar{--bar:0px}
 .site-foot a:hover{color:var(--deep)}
 .site-foot .btn-primary,.site-foot .btn-primary:hover{color:var(--primary-ink)}
 .site-foot .fine{grid-column:1/-1;padding-top:24px;border-top:1px solid var(--line);font-size:14px}
+.foot-acc{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap}.foot-acc p{margin:0;color:var(--soft)}
+.site-foot .foot-acc .btn{display:inline-flex;align-items:center;gap:8px;min-height:46px;padding:11px 24px;border:1.5px solid var(--accent);border-radius:var(--r-pill);background:var(--card);color:var(--ink);font-weight:600;font-size:15px;text-decoration:none;cursor:pointer;transition:background .2s,color .2s,transform .15s;box-shadow:0 2px 10px rgba(74,47,26,.08)}
+.site-foot .foot-acc .btn:hover{background:var(--primary);border-color:var(--primary);color:var(--primary-ink)}
+.site-foot .foot-acc .btn:active{transform:scale(.97)}
+.site-foot .foot-acc .btn:focus-visible{outline:2px solid var(--focus);outline-offset:3px}.foot-acc .ic{width:18px;height:18px}
+.foot-acc.hidden{display:none}
+@media (max-width:600px){.foot-acc{flex-direction:column;align-items:stretch;text-align:center}.foot-acc .btn{justify-content:center}}
 .site-foot button{background:none;border:0;text-decoration:underline;color:var(--soft);font-size:14px;padding:10px 4px;min-height:44px}
 
 /* ===== movimiento ===== */
@@ -816,7 +823,7 @@ td .low{margin-left:6px}
       <h4>Contacto</h4>
       <ul id="footContact"></ul>
     </div>
-    <div class="fine"><button id="toAdmin">Ingresar</button></div>
+    <div class="fine foot-acc"><p>¿Ya compraste con nosotros? Ingresa para ver tus pedidos.</p><button class="btn btn-ghost btn-sm" id="toAdmin"><svg class="ic" aria-hidden="true"><use href="#i-user"/></svg>Ingresar a mi cuenta</button></div>
   </div></footer>
 </div>
 
@@ -1854,7 +1861,7 @@ function loadAdmin(){return api('/api/admin/state').then(function(r){
   return false;
 });}
 function syncWho(){
-  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',!me||isAdmin());$('#hdrOrders').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('on',!!me);meMenu(false);
+  $('#whoami').textContent=isAdmin()?'Administración · '+me.email:'';document.body.classList.toggle('nobar',!isAdmin());var ha=$('#hdrAcc');ha.textContent=me?'Salir':'Ingresar';ha.classList.toggle('hidden',!me||isAdmin());$('.foot-acc').classList.toggle('hidden',!!me);$('#hdrOrders').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('hidden',!me||isAdmin());$('#hdrMe').classList.toggle('on',!!me);meMenu(false);
   $('#accBtn').classList.toggle('hidden',!!me);$('#adminSeg').classList.toggle('hidden',!isAdmin());$('#bell').classList.toggle('hidden',!isAdmin());if(!isAdmin()){stopPulse();document.title=BASE_TITLE;}$('#outBtn').classList.toggle('hidden',!me);
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }
