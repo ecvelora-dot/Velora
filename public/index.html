@@ -1149,7 +1149,7 @@ var form={name:'',phone:'',delivery:'retiro',address:'',note:'',gift:false,giftM
 try{var _c=JSON.parse(localStorage.getItem('velora_cliente')||'{}');form.name=_c.name||'';form.phone=_c.phone||'';}catch(_){}
 function saveClient(){try{localStorage.setItem('velora_cliente',JSON.stringify({name:form.name.trim(),phone:form.phone.trim()}));}catch(_){}}
 /* mismo criterio que el servidor: 099 123 4567 / +593 99 123 4567 -> 593991234567 */
-function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.length===10&&d[0]==='0')d='593'+d.slice(1);else if(d.length===9&&d[0]==='9')d='593'+d;return d.length>=8&&d.length<=15?d:null;}
+function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.length===13&&d.indexOf('5930')===0)d='593'+d.slice(4);if(d.length===10&&d[0]==='0')d='593'+d.slice(1);else if(d.length===9&&d[0]==='9')d='593'+d;return d.length>=8&&d.length<=15?d:null;}
 /* en el panel: "tel:593991234567" -> "+593 99 123 4567" */
 function contactOf(e){e=String(e||'');if(e.indexOf('tel:')!==0)return e;var d=e.slice(4);return d.indexOf('593')===0&&d.length===12?'+593 '+d.slice(3,5)+' '+d.slice(5,8)+' '+d.slice(8):'+'+d;}
 function renderCart(){
@@ -1210,6 +1210,7 @@ function sm(p){return '<div class="sm-ph">'+phImg(p)+'</div>';}
 function ordersBy(st){return orders.filter(function(o){return o.status===st;});}
 function setView(v){
   if(v!=='tienda'&&!isAdmin())v='tienda'; // guard: solo admin ve el panel
+  if(v==='clientes'&&view!=='clientes'){cuData=null;cuOrders={};}
   view=v;
   var inAdm=v!=='tienda';
   $('#shop').classList.toggle('hidden',inAdm);$('#admin').classList.toggle('hidden',!inAdm);
@@ -1324,7 +1325,7 @@ function pulseTick(){
   escalate();updateAlerts();
   if(document.hidden&&Date.now()-lastPulse<120000)return; // en segundo plano, cada 2 min
   lastPulse=Date.now();
-  api('/api/admin/pulse').then(function(r){if(!r||!r.ok)return;if(pulseSig===null){pulseSig=r.sig;return;}if(r.sig!==pulseSig)refresh();});
+  api('/api/admin/pulse').then(function(r){if(!r||!r.ok)return;if(pulseSig===null){pulseSig=r.sig;return;}if(r.sig!==pulseSig){cuData=null;cuOrders={};if(view==='clientes')renderCustomers();refresh();}});
 }
 // avisa una sola vez cuando un pedido pasa a urgente
 function escalate(){

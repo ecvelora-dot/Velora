@@ -188,8 +188,9 @@ async function changePassword(req, env, u) {
 }
 
 async function resetCustomerPassword(env, id) {
-  const u = await env.DB.prepare("SELECT id FROM users WHERE id = ? AND role = 'cliente'").bind(id).first();
+  const u = await env.DB.prepare("SELECT id, email FROM users WHERE id = ? AND role = 'cliente'").bind(id).first();
   if (!u) return fail(404, 'Cliente no encontrado.');
+  if (u.email.startsWith('tel:')) return fail(400, 'Este cliente compra con su número: no usa contraseña.');
   const abc = 'abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789';
   const temp = [...crypto.getRandomValues(new Uint8Array(10))].map((n) => abc[n % abc.length]).join('');
   const salt = rand(16);
@@ -245,6 +246,7 @@ async function catalog(env) {
 function normPhone(raw) {
   let d = String(raw || '').replace(/\D/g, '');
   if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 13 && d.startsWith('5930')) d = '593' + d.slice(4);
   if (d.length === 10 && d.startsWith('0')) d = '593' + d.slice(1);
   else if (d.length === 9 && d.startsWith('9')) d = '593' + d;
   return d.length >= 8 && d.length <= 15 ? d : null;
@@ -469,7 +471,7 @@ async function analytics(env) {
 
 async function customers(env) {
   const { results } = await env.DB.prepare(`SELECT u.id, u.name, u.email, u.created_at, u.google_sub IS NOT NULL AS google,
-      COUNT(o.id) orders, ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') THEN o.total END),0),2) spent, MAX(o.ts) last
+      COUNT(CASE WHEN o.status <> 'cancelado' THEN 1 END) orders, ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') THEN o.total END),0),2) spent, MAX(o.ts) last
     FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE u.role = 'cliente' GROUP BY u.id ORDER BY last DESC NULLS LAST, u.created_at DESC LIMIT 2000`).all();
   return json({ ok: true, customers: results });
 }
@@ -485,7 +487,7 @@ async function exportAll(env) {
     env.DB.prepare(`SELECT order_id, what, MAX(ts) ts FROM order_events
       WHERE what IN ('Confirmado','Entregado','Cancelado','Cobro registrado','Marcado como cobrado') GROUP BY order_id, what`),
     env.DB.prepare(`SELECT id,code,name,cat,price,stock,pub,updated_at,(img IS NOT NULL AND img <> '') AS has_img FROM products ORDER BY cat, name`),
-    env.DB.prepare(`SELECT u.name,u.email,u.created_at,COUNT(o.id) orders,
+    env.DB.prepare(`SELECT u.name,u.email,u.created_at,COUNT(CASE WHEN o.status <> 'cancelado' THEN 1 END) orders,
         ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') THEN o.total END),0),2) spent,
         ROUND(COALESCE(SUM(CASE WHEN o.status IN ('confirmado','entregado') AND o.paid = 1 THEN o.total END),0),2) paid,
         MAX(o.ts) last
