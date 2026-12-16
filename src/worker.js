@@ -233,7 +233,7 @@ async function catalog(env) {
   ]);
   // al público solo se le muestra lo necesario
   const pub = {};
-  for (const k of ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low']) if (k in settings) pub[k] = settings[k];
+  for (const k of ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low', 'cats']) if (k in settings) pub[k] = settings[k];
   return json({ ok: true, products: results.map(rowToProduct), settings: pub, googleClientId: env.GOOGLE_CLIENT_ID || '' });
 }
 
@@ -350,6 +350,18 @@ async function pulse(env) {
 const CATS = ['anillos-mujer', 'anillos-hombre', 'cinturones', 'gafas', 'navidad', 'juguetes',
   'Aretes', 'Collares', 'Pulseras', 'Dijes', 'Diademas', 'Vinchas', 'Moños y tocados', 'Fashion'];
 const SETTING_KEYS = ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low'];
+// Categorías creadas desde el panel: [{k:'aretes', l:'Aretes'}]. Se guardan en settings (sin cambiar la base de datos).
+const BASE_CATS = ['anillos-mujer', 'anillos-hombre', 'cinturones', 'gafas', 'navidad', 'juguetes'];
+function cleanCats(list) {
+  if (!Array.isArray(list)) return null;
+  const out = [], seen = new Set(BASE_CATS);
+  for (const c of list.slice(0, 40)) {
+    const k = String(c && c.k || '').toLowerCase().slice(0, 40), l = clean(c && c.l, 40);
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(k) || !l || seen.has(k)) continue;
+    seen.add(k); out.push({ k, l });
+  }
+  return out;
+}
 
 async function adminSync(req, env) {
   const b = await req.json().catch(() => null);
@@ -399,6 +411,11 @@ async function adminSync(req, env) {
     const st = b.settings;
     if ('wa' in st && !/^\d{8,15}$/.test(String(st.wa))) return fail(400, 'El WhatsApp debe tener solo números, con código de país (ej. 593991234567).');
     if ('low' in st && !(Number.isInteger(+st.low) && +st.low >= 0 && +st.low <= 99)) return fail(400, 'El aviso de stock bajo debe ser un número entre 0 y 99.');
+    if ('cats' in st) {
+      const cats = cleanCats(st.cats);
+      if (!cats) return fail(400, 'La lista de categorías no es válida.');
+      stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind('cats', JSON.stringify(cats)));
+    }
     for (const k of SETTING_KEYS) if (k in st) {
       const v = k === 'xmas' ? !!st[k] : k === 'low' ? +st[k] : clean(st[k], 160);
       stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind(k, JSON.stringify(v)));
@@ -498,8 +515,16 @@ const CAT_INFO = {
   'juguetes': ['Juguetes y más', 'Juguete y regalo', 'Juguetes y regalos',
     'Juguetes y regalos para sorprender: discos voladores, sets de dinosaurios, tazas y juegos de madera.'],
 };
-const catH1 = (c) => (CAT_INFO[c] || [c, c, c])[2];
-const catIntro = (c) => (CAT_INFO[c] || [c, c, c, ''])[3];
+// CI = categorías fijas + las creadas en el panel; se arma por petición en seoRoute
+let CI = CAT_INFO;
+function withCustomCats(cats) {
+  const out = { ...CAT_INFO };
+  for (const { k, l } of cleanCats(cats) || [])
+    out[k] = [l, l + ' de Velora Jewelry', l, l + ' de Velora Jewelry, tienda en línea de joyas y accesorios en Ecuador. Precios en dólares y pedido por WhatsApp.'];
+  return out;
+}
+const catH1 = (c) => (CI[c] || [c, c, c])[2];
+const catIntro = (c) => (CI[c] || [c, c, c, ''])[3];
 const FAQ = [
   ['¿Dónde comprar joyas de acero inoxidable en Ecuador?', 'En Velora Jewelry (joyas.luxe), tienda en línea de joyas de acero inoxidable y accesorios. Eliges tus productos, armas el carrito y envías el pedido por WhatsApp; te confirmamos disponibilidad, pago y entrega.'],
   ['¿Las joyas de acero inoxidable se oxidan o se ponen negras?', 'El acero inoxidable resiste la oxidación y no deja la piel verde con el uso diario. Para que el color dorado dure más, evita perfumes, cloro y productos de limpieza sobre la joya.'],
@@ -511,8 +536,8 @@ const FAQ = [
 ];
 const faqLd = () => ({ '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity: FAQ.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
 const priceRange = (list) => { const v = list.map((p) => p.price); return [Math.min(...v), Math.max(...v)]; };
-const catLabel = (c) => (CAT_INFO[c] || [c])[0];
-const catDesc = (c) => (CAT_INFO[c] || [c, c])[1];
+const catLabel = (c) => (CI[c] || [c])[0];
+const catDesc = (c) => (CI[c] || [c, c])[1];
 const h = (v) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const usd = (n) => '$' + (Math.round(n * 100) / 100).toFixed(2);
 
@@ -521,9 +546,10 @@ async function seoData(env) {
     env.DB.prepare(`SELECT ${PRODUCT_COLS} FROM products WHERE pub = 1 ORDER BY rowid`).all(),
     readSettings(env),
   ]);
-  const order = Object.keys(CAT_INFO), rank = (c) => (order.indexOf(c) + 1 || 99);
+  const ci = withCustomCats(settings.cats);
+  const order = Object.keys(ci), rank = (c) => (order.indexOf(c) + 1 || 99);
   const products = results.map((r) => ({ ...rowToProduct(r), updated: r.updated_at || 0 })).sort((a, b) => rank(a.cat) - rank(b.cat));
-  return { products, s: settings };
+  return { products, s: settings, ci };
 }
 const absImg = (p) => (p.img ? (p.img.startsWith('http') ? p.img : SITE + p.img) : '');
 const waLink = (s, text) => 'https://wa.me/' + (s.wa || '593991793896') + '?text=' + encodeURIComponent(text);
@@ -564,10 +590,10 @@ function catalogPage({ products, s }, only) {
     faqLd(),
   ];
   const nav = '<nav class="cats" aria-label="Categorías"><a href="/catalogo"' + (only ? '' : ' aria-current="page"') + '>Todo</a>' +
-    Object.keys(CAT_INFO).filter((c) => allGroups[c]).map((c) => `<a href="/catalogo/${c}"${only === c ? ' aria-current="page"' : ''}>${h(catLabel(c))}</a>`).join('') + '</nav>';
+    Object.keys(CI).filter((c) => allGroups[c]).map((c) => `<a href="/catalogo/${c}"${only === c ? ' aria-current="page"' : ''}>${h(catLabel(c))}</a>`).join('') + '</nav>';
   const prices = '<table><caption>Precios por categoría (USD)</caption><thead><tr><th>Categoría</th><th>Modelos</th><th>Desde</th><th>Hasta</th></tr></thead><tbody>' +
-    Object.keys(CAT_INFO).filter((c) => allGroups[c]).map((c) => { const [a, b] = priceRange(allGroups[c]); return `<tr><td><a href="/catalogo/${c}">${h(catLabel(c))}</a></td><td>${allGroups[c].length}</td><td>${usd(a)}</td><td>${usd(b)}</td></tr>`; }).join('') + '</tbody></table>';
-  const sections = Object.keys(CAT_INFO).filter((c) => groups[c]).map((c) => `<section id="${h(c)}">${only ? '' : `<h2><a href="/catalogo/${c}">${h(catLabel(c))}</a></h2>`}<ul>` +
+    Object.keys(CI).filter((c) => allGroups[c]).map((c) => { const [a, b] = priceRange(allGroups[c]); return `<tr><td><a href="/catalogo/${c}">${h(catLabel(c))}</a></td><td>${allGroups[c].length}</td><td>${usd(a)}</td><td>${usd(b)}</td></tr>`; }).join('') + '</tbody></table>';
+  const sections = Object.keys(CI).filter((c) => groups[c]).map((c) => `<section id="${h(c)}">${only ? '' : `<h2><a href="/catalogo/${c}">${h(catLabel(c))}</a></h2>`}<ul>` +
     groups[c].map((p) => `<li id="${h(p.id)}">` +
       (p.img ? `<img src="${h(p.img)}" alt="${h(p.name + ' · ' + catLabel(p.cat))}" width="160" height="160" loading="lazy">` : '<span class="ph">Foto próximamente</span>') +
       `<div><h3>${h(p.name)}</h3><p>${h(p.desc || catDesc(p.cat))}</p><p class="pr">${usd(p.price)} <span>${p.stock > 0 ? 'Disponible' : 'Agotado'}</span></p>` +
@@ -612,7 +638,7 @@ function llmsTxt({ products, s }) {
   const groups = {};
   for (const p of products) (groups[p.cat] ||= []).push(p);
   const place = s.city ? s.city + ', Ecuador' : 'Ecuador';
-  const cats = Object.keys(CAT_INFO).filter((c) => groups[c]);
+  const cats = Object.keys(CI).filter((c) => groups[c]);
   return `# Velora Jewelry
 
 > Velora Jewelry (${SITE}) es una tienda en línea de joyas de acero inoxidable y accesorios en ${place}. Vende anillos para mujer y hombre, alianzas, cinturones, gafas de sol y regalos, con precios en dólares (USD). Los clientes arman su carrito en la web y envían el pedido por WhatsApp; la tienda confirma disponibilidad, forma de pago y entrega (retiro o envío).
@@ -651,7 +677,7 @@ function sitemap({ products }) {
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 <url><loc>${SITE}/</loc><lastmod>${last}</lastmod><changefreq>weekly</changefreq><priority>1.0</priority><image:image><image:loc>${SITE}/img/og.jpg</image:loc><image:title>Velora Jewelry</image:title></image:image></url>
 <url><loc>${SITE}/catalogo</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.9</priority></url>
-${Object.keys(CAT_INFO).filter((c) => groups[c]).map((c) => `<url><loc>${SITE}/catalogo/${c}</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.8</priority>${img(groups[c])}</url>`).join('\n')}
+${Object.keys(CI).filter((c) => groups[c]).map((c) => `<url><loc>${SITE}/catalogo/${c}</loc><lastmod>${last}</lastmod><changefreq>daily</changefreq><priority>0.8</priority>${img(groups[c])}</url>`).join('\n')}
 </urlset>`;
 }
 
@@ -662,8 +688,9 @@ async function seoRoute(req, env, ctx, path) {
   const hit = await cache.match(key);
   if (hit) return hit;
   const data = await seoData(env);
+  CI = data.ci; // se usa de forma síncrona al armar la página, sin esperas en medio
   const cat = path.startsWith('/catalogo/') ? path.slice(10) : null;
-  if (cat !== null && !(CAT_INFO[cat] && data.products.some((p) => p.cat === cat)))
+  if (cat !== null && !(CI[cat] && data.products.some((p) => p.cat === cat)))
     return new Response('Categoría no encontrada. Mira el catálogo completo en /catalogo', { status: 404, headers: { 'content-type': 'text/plain; charset=utf-8' } });
   const [body, type] = path.startsWith('/catalogo') ? [catalogPage(data, cat), 'text/html; charset=utf-8']
     : path === '/llms.txt' ? [llmsTxt(data), 'text/plain; charset=utf-8']
