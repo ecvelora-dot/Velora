@@ -51,7 +51,7 @@ with sync_playwright() as p:
     p2=b.new_page(); p2.goto(B+'/'); p2.wait_for_timeout(1500)
     pills=p2.locator('#pills .pill').all_inner_texts()
     ok('Aretes' in pills and 'Moños' not in pills,'tienda: aparece "Aretes" (tiene producto); "Moños" vacía no aparece · '+', '.join(pills))
-    ok(p2.locator('.site-foot a[href="/catalogo/aretes"]').count()==1,'pie de página: enlace a Aretes')
+    ok(p2.locator('.site-foot h4:has-text("Catálogo")').count()==0,'el pie de página ya no tiene la lista de categorías')
     p2.click('#pills .pill:has-text("Aretes")'); p2.wait_for_timeout(800)
     ok('Aretes argolla dorada' in p2.locator('#catalogo').inner_text(),'filtrar por Aretes muestra el producto')
     p2.close(); b.close()
