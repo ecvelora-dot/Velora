@@ -1,5 +1,8 @@
 from playwright.sync_api import sync_playwright
-import urllib.parse as Q, re, time, json
+import urllib.parse as Q, re, time, json, urllib.request
+B='http://localhost:8787'
+_r=urllib.request.urlopen(urllib.request.Request(B+'/api/auth/login',data=json.dumps({'email':'admin@velora.test','password':'ClaveDePrueba-123'}).encode(),headers={'content-type':'application/json','cf-connecting-ip':'8.8.1.1'}))
+ADM=_r.headers.get('set-cookie').split(';')[0]
 R={'ok':0,'f':0}
 def ok(c,m): R['ok' if c else 'f']+=1; print(('OK    ' if c else 'FALLA ')+m)
 CASES=[ {'am4':1}, {'ah0':1,'pr0':1,'pr1':1}, {'ll6x':0} ]
@@ -12,7 +15,7 @@ with sync_playwright() as p:
     pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
     pg.evaluate("fetch('/api/admin/state').then(r=>r.json()).then(j=>{var p=j.products.find(x=>x.id==='pr7');p.price=3.333;p._base=p.stock;return fetch('/api/admin/sync',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({products:[p]})})})"); pg.wait_for_timeout(800)
     pg.click('#outBtn'); pg.wait_for_timeout(800)
-    pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.fill('#aform [name=email]','ale%d@x.com'%int(time.time())); pg.fill('#aform [name=password]','claveAle123'); pg.click('#aGo'); pg.wait_for_timeout(1500)
+    pg.goto('about:blank'); pg.goto(B+'/'); pg.wait_for_timeout(1500)
     cat={x['id']:x for x in pg.evaluate("fetch('/api/catalog').then(r=>r.json()).then(j=>j.products)")}
     ok(cat['pr7']['price']==3.33,'precio 3.333 escrito en el panel se guarda como 3.33')
     for n,case in enumerate(CASES):
@@ -20,7 +23,7 @@ with sync_playwright() as p:
         pg.click('#openCart'); pg.wait_for_timeout(300)
         for pid,q in case.items():
             for _ in range(q-1): pg.locator('#drawer [data-inc="%s"]'%pid).click(); pg.wait_for_timeout(60)
-        pg.fill('#fName','Alejandro')
+        pg.fill('#fName','Alejandro'); pg.fill('#fPhone','0995556677')
         if n==0: pg.check('input[name=del][value=envio]'); pg.wait_for_timeout(150); pg.fill('#fAddr','guayaquil'); pg.fill('#fNote','Prueba de ecommerce')
         if n==1: pg.check('#fGift'); pg.fill('#fGiftMsg','Feliz cumpleaños, mamá')
         with ctx.expect_page() as w: pg.click('#sendWA')
@@ -34,7 +37,7 @@ with sync_playwright() as p:
         sum_ok=abs(sum(float(c) for _,_,c in lines)-tot)<0.005
         ok(lines_ok and qty_ok and sum_ok and abs(tot-exp_total)<0.005,'pedido %d: cantidades %s, cada línea = cantidad × precio, total $%.2f = suma de líneas = esperado $%.2f'%(n+1,sorted(case.values()),tot,exp_total))
         # el total del mensaje coincide con lo guardado en la base
-        my=pg.evaluate("fetch('/api/my-orders').then(r=>r.json()).then(j=>j.orders[0])")
+        oid=re.search(r'V-\d{4}',msg).group(0); my=[o for o in json.loads(urllib.request.urlopen(urllib.request.Request(B+'/api/admin/state',headers={'cookie':ADM})).read())['orders'] if o['id']==oid][0]
         ok(abs(my['total']-tot)<0.005 and my['id'] in msg,'pedido %s: el total del WhatsApp coincide con la base ($%.2f)'%(my['id'],my['total']))
         if n in (0,1): open('/tmp/wa_msg%d.txt'%(n+1),'w').write(msg)
         pg.click('#doneBtn'); pg.wait_for_timeout(300)

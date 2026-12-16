@@ -69,12 +69,6 @@ const clearAttempts = (env, key) => env.DB.prepare('DELETE FROM login_attempts W
 const publicUser = (u) => (u ? { id: u.id, email: u.email, name: u.name, role: u.role } : null);
 
 /* ---------- auth ---------- */
-// "maria.lopez93@gmail.com" -> "Maria Lopez" (el cliente escribe su nombre real al hacer el pedido)
-function nameFromEmail(email) {
-  const n = email.split('@')[0].replace(/[0-9]+/g, ' ').replace(/[._+-]+/g, ' ').trim().split(/\s+/)
-    .filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
-  return (n || 'Cliente').slice(0, 80);
-}
 async function login(req, env) {
   const b = await req.json().catch(() => ({}));
   const email = clean(b.email, 120).toLowerCase();
@@ -99,28 +93,6 @@ async function login(req, env) {
     user = { id: r.meta.last_row_id, email, name: 'Administración', role: 'admin', pass_hash: hash, pass_salt: salt };
   }
 
-  // Ingreso único: si el correo no tiene cuenta, se crea una de cliente con ese correo y contraseña.
-  if (!user) {
-    if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.toLowerCase()) {
-      await Promise.all(keys.map((k) => noteAttempt(env, k)));
-      return fail(401, 'Correo o contraseña incorrectos.');
-    }
-    if (pass.length < 8 || pass.length > 100) return fail(400, 'Es tu primera vez: crea una contraseña de al menos 8 caracteres.');
-    const made = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?').bind('r:' + ip, Date.now() - 3600e3).first();
-    if (made.c >= 5) return fail(429, 'Se crearon varias cuentas desde esta conexión. Intenta en una hora.');
-    const name = nameFromEmail(email);
-    const salt = rand(16);
-    const hash = await hashPass(pass, salt);
-    // OR IGNORE: si dos pestañas crean la misma cuenta a la vez, la segunda no falla con error de base de datos
-    const r = await env.DB.prepare(
-      "INSERT OR IGNORE INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'cliente', ?,?,?)")
-      .bind(email, name, hash, salt, Date.now()).run();
-    if (!r.meta.changes) return fail(409, 'Intenta de nuevo.');
-    await noteAttempt(env, 'r:' + ip);
-    const nu = { id: r.meta.last_row_id, email, name, role: 'cliente' };
-    return json({ ok: true, created: true, user: publicUser(nu) }, 200, { 'set-cookie': await startSession(env, nu) });
-  }
-
   let ok = false;
   if (user && user.pass_hash) ok = safeEq(await hashPass(pass, user.pass_salt), user.pass_hash);
   else await hashPass(pass, 'relleno'); // tiempo parecido si el usuario no existe
@@ -128,12 +100,15 @@ async function login(req, env) {
     await Promise.all(keys.map((k) => noteAttempt(env, k)));
     return fail(401, 'Correo o contraseña incorrectos.');
   }
+  // los clientes ya no inician sesión: se identifican por su número al hacer el pedido
+  if (user.role !== 'admin') return fail(403, 'El ingreso es solo para el equipo de Velora. Para comprar no necesitas cuenta.');
   await Promise.all(keys.map((k) => clearAttempts(env, k)));
   const cookie = await startSession(env, user);
   return json({ ok: true, user: publicUser(user) }, 200, { 'set-cookie': cookie });
 }
 
 async function register(req, env) {
+  if (!env.ALLOW_CLIENT_ACCOUNTS) return fail(410, 'Para comprar no necesitas cuenta: deja tu número en el carrito.');
   const b = await req.json().catch(() => ({}));
   const email = clean(b.email, 120).toLowerCase();
   const name = clean(b.name, 80);
@@ -162,6 +137,7 @@ async function googleLogin(req, env) {
   const b = await req.json().catch(() => ({}));
   const cred = String(b.credential || '');
   if (!cred) return fail(400, 'Falta la credencial de Google.');
+  if (!env.ALLOW_CLIENT_ACCOUNTS) return fail(410, 'Para comprar no necesitas cuenta: deja tu número en el carrito.');
   const r = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(cred));
   if (!r.ok) return fail(401, 'Google no validó el acceso.');
   const t = await r.json();
@@ -265,7 +241,16 @@ async function catalog(env) {
   return json({ ok: true, products: results.map(rowToProduct), settings: pub, googleClientId: env.GOOGLE_CLIENT_ID || '' });
 }
 
-async function createOrder(req, env, user) {
+// "099 123 4567", "+593 99 123 4567", "0991234567" -> "593991234567"; null si no parece un número
+function normPhone(raw) {
+  let d = String(raw || '').replace(/\D/g, '');
+  if (d.startsWith('00')) d = d.slice(2);
+  if (d.length === 10 && d.startsWith('0')) d = '593' + d.slice(1);
+  else if (d.length === 9 && d.startsWith('9')) d = '593' + d;
+  return d.length >= 8 && d.length <= 15 ? d : null;
+}
+
+async function createOrder(req, env) {
   const b = await req.json().catch(() => ({}));
   const ip = req.headers.get('cf-connecting-ip') || '-';
   // Freno anti-spam: máximo 6 pedidos cada 15 minutos por conexión (evita que alguien "reserve" todo el stock).
@@ -279,6 +264,9 @@ async function createOrder(req, env, user) {
   const gift = b.gift ? 1 : 0;
   const giftMsg = gift ? clean(b.giftMsg, 150) : '';
   if (!name) return fail(400, 'Escribe tu nombre.');
+  const phone = normPhone(b.phone);
+  if (!phone) return fail(400, 'Escribe tu número de WhatsApp (ej: 099 123 4567).');
+  const key = 'tel:' + phone; // el número identifica al cliente en el panel (se guarda en la columna de contacto)
   if (delivery === 'envio' && !address) return fail(400, 'Escribe a dónde enviamos.');
   const want = new Map();
   for (const it of Array.isArray(b.items) ? b.items.slice(0, 40) : []) {
@@ -300,15 +288,18 @@ async function createOrder(req, env, user) {
   const nonce = rand(12);
   const OID = '(SELECT id FROM orders WHERE nonce = ?)';
   const list = prods.map((p) => [p.id, want.get(p.id), p.name, p.price]);
-  // 6 sentencias fijas por pedido, sin importar cuántos productos (límite de 50 consultas del plan gratis).
+  // 7 sentencias fijas por pedido, sin importar cuántos productos (límite de 50 consultas del plan gratis).
   const stmts = [
+    // 0) registra al cliente por su número, o actualiza su nombre si ya compró antes (mismo número = mismo cliente)
+    env.DB.prepare(`INSERT INTO users(email,name,role,created_at) VALUES(?,?,'cliente',?)
+      ON CONFLICT(email) DO UPDATE SET name = excluded.name WHERE users.role = 'cliente'`).bind(key, name, ts),
     // 1) descuenta todo el stock de una vez; si algo queda negativo, CHECK(stock >= 0) deshace el lote completo
     env.DB.prepare(`UPDATE products SET updated_at = ?, stock = stock - CASE id ${list.map(() => 'WHEN ? THEN ?').join(' ')} END
       WHERE id IN (${list.map(() => '?').join(',')})`).bind(ts, ...list.flatMap((l) => [l[0], l[1]]), ...list.map((l) => l[0])),
     // 2) el número V-0001… se calcula dentro de la transacción: dos compras nunca chocan
     env.DB.prepare(`INSERT INTO orders(id,nonce,user_id,ts,name,delivery,address,note,gift,gift_msg,status,paid,total)
-      SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,?,?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
-      .bind(nonce, user ? user.id : null, ts, name, delivery, address, note, gift, giftMsg, total),
+      SELECT 'V-' || printf('%04d', COALESCE(MAX(CAST(substr(id,3) AS INTEGER)),0) + 1),?,(SELECT id FROM users WHERE email = ?),?,?,?,?,?,?,?,'nuevo',0,? FROM orders`)
+      .bind(nonce, key, ts, name, delivery, address, note, gift, giftMsg, total),
     // 3) copia fija de nombre y precio: si luego cambian, el historial no se altera
     env.DB.prepare(`INSERT INTO order_items(order_id,product_id,name,qty,price)
       SELECT ${OID}, column1, column3, column2, column4 FROM (VALUES ${list.map(() => '(?,?,?,?)').join(',')})`)
@@ -746,7 +737,10 @@ export default {
       }
       if (path === '/api/catalog' && req.method === 'GET') return await catalog(env);
       if (path.startsWith('/api/img/') && req.method === 'GET') return await productImage(env, decodeURIComponent(path.slice(9)));
-      if (path === '/api/me' && req.method === 'GET') return json({ ok: true, user: publicUser(await currentUser(req, env)) });
+      if (path === '/api/me' && req.method === 'GET') {
+        const u = await currentUser(req, env);
+        return json({ ok: true, user: u && u.role === 'admin' ? publicUser(u) : null });
+      }
       if (path === '/api/auth/login' && req.method === 'POST') return await login(req, env);
       if (path === '/api/auth/register' && req.method === 'POST') return await register(req, env);
       if (path === '/api/auth/google' && req.method === 'POST') return await googleLogin(req, env);
@@ -758,9 +752,8 @@ export default {
       }
       if (path === '/api/orders' && req.method === 'POST') {
         const u = await currentUser(req, env);
-        if (!u) return fail(401, 'Ingresa o crea tu cuenta para enviar tu pedido.');
-        if (u.role === 'admin') return fail(403, 'Usa una cuenta de cliente para comprar.');
-        return await createOrder(req, env, u);
+        if (u && u.role === 'admin') return fail(403, 'Estás con la cuenta de administrador. Sal para hacer un pedido.');
+        return await createOrder(req, env);
       }
       if (path === '/api/my-orders' && req.method === 'GET') {
         const u = await currentUser(req, env);

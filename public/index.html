@@ -891,7 +891,6 @@ td .low{margin-left:6px}
       <button class="btn btn-primary" type="submit" id="aGo">Entrar</button>
       <button class="btn btn-ghost" type="button" id="aCancel">Cancelar</button>
     </div>
-    <p class="help" style="margin-top:6px"><a id="aForgot" href="#" target="_blank" rel="noopener">¿Olvidaste tu contraseña? Escríbenos por WhatsApp</a></p>
   </form>
 </div>
 <div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle">
@@ -1116,7 +1115,13 @@ function syncBar(){
 var sent=null;
 function openCart(){sent=null;renderCart();$('#drawer').classList.add('on');$('#scrim').classList.add('on');$('#drawer').setAttribute('aria-hidden','false');syncBar();}
 function closeCart(){$('#drawer').classList.remove('on');$('#scrim').classList.remove('on');$('#drawer').setAttribute('aria-hidden','true');sent=null;syncBar();}
-var form={name:'',delivery:'retiro',address:'',note:'',gift:false,giftMsg:''};
+var form={name:'',phone:'',delivery:'retiro',address:'',note:'',gift:false,giftMsg:''};
+try{var _c=JSON.parse(localStorage.getItem('velora_cliente')||'{}');form.name=_c.name||'';form.phone=_c.phone||'';}catch(_){}
+function saveClient(){try{localStorage.setItem('velora_cliente',JSON.stringify({name:form.name.trim(),phone:form.phone.trim()}));}catch(_){}}
+/* mismo criterio que el servidor: 099 123 4567 / +593 99 123 4567 -> 593991234567 */
+function normPhone(raw){var d=String(raw||'').replace(/\D/g,'');if(d.indexOf('00')===0)d=d.slice(2);if(d.length===10&&d[0]==='0')d='593'+d.slice(1);else if(d.length===9&&d[0]==='9')d='593'+d;return d.length>=8&&d.length<=15?d:null;}
+/* en el panel: "tel:593991234567" -> "+593 99 123 4567" */
+function contactOf(e){e=String(e||'');if(e.indexOf('tel:')!==0)return e;var d=e.slice(4);return d.indexOf('593')===0&&d.length===12?'+593 '+d.slice(3,5)+' '+d.slice(5,8)+' '+d.slice(8):'+'+d;}
 function renderCart(){
   var ids=Object.keys(cart).filter(function(k){return cart[k]>0&&byId(k);});
   var body=$('#cartBody'), foot=$('#cartFoot');
@@ -1128,13 +1133,14 @@ function renderCart(){
   var h=ids.map(function(id){var p=byId(id);return '<div class="line"><img src="'+p.img+'" alt=""><div><h4>'+esc(p.name)+'</h4><div class="meta" style="color:var(--soft);font-size:13px">'+money(p.price)+' c/u</div><button class="rm" data-rm="'+id+'">Quitar</button></div><div class="qty"><button data-dec="'+id+'" aria-label="Menos">−</button><span>'+cart[id]+'</span><button data-inc="'+id+'" aria-label="Más">+</button></div></div>';}).join('');
   h+='<div class="form">'+
    '<label class="lb">Tu nombre<input class="field" id="fName" autocomplete="name" value="'+esc(form.name)+'" placeholder="Nombre y apellido"><span class="err hidden" id="eName">Escribe tu nombre para enviar el pedido.</span></label>'+
+   '<label class="lb">Tu número de WhatsApp<input class="field" id="fPhone" type="tel" inputmode="tel" autocomplete="tel" maxlength="20" value="'+esc(form.phone)+'" placeholder="099 123 4567"><span class="err hidden" id="ePhone">Escribe un número válido, por ejemplo 099 123 4567.</span></label>'+
    '<div class="lb">Entrega<div class="choice"><label><input type="radio" name="del" value="retiro"'+(form.delivery==='retiro'?' checked':'')+'> Retiro</label><label><input type="radio" name="del" value="envio"'+(form.delivery==='envio'?' checked':'')+'> Envío</label></div></div>'+
    '<label class="lb'+(form.delivery==='envio'?'':' hidden')+'" id="addrWrap">Dirección o ciudad<input class="field" id="fAddr" value="'+esc(form.address)+'" placeholder="Ciudad, sector y referencia"><span class="err hidden" id="eAddr">Escribe a dónde enviamos.</span></label>'+
    '<label class="lb">Nota <span class="help">(opcional)</span><textarea class="field" id="fNote" rows="2" placeholder="Color, horario...">'+esc(form.note)+'</textarea></label>'+
    '<div class="gift-box"><label class="gift-chk"><input type="checkbox" id="fGift"'+(form.gift?' checked':'')+'> <span><b>Es para regalo</b><br><span class="help">Lo enviamos listo para regalar, sin precios a la vista.</span></span></label>'+
    '<label class="lb'+(form.gift?'':' hidden')+'" id="giftWrap">Mensaje para la tarjeta <span class="help">(opcional)</span><textarea class="field" id="fGiftMsg" rows="2" maxlength="150" placeholder="¡Feliz cumpleaños, mamá!">'+esc(form.giftMsg)+'</textarea><span class="help" id="giftCount">'+form.giftMsg.length+'/150</span></label></div></div>';
   body.innerHTML=h;
-  foot.innerHTML='<div class="total"><span>Total</span><b>'+money(cartTotal())+'</b></div><a class="btn btn-primary" id="sendWA" href="#" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><p class="help" style="text-align:center;margin-top:10px">Se abre WhatsApp con tu pedido listo. El costo de envío y la forma de pago te los confirmamos por ahí. Usamos tu nombre y dirección solo para este pedido.</p>';
+  foot.innerHTML='<div class="total"><span>Total</span><b>'+money(cartTotal())+'</b></div><a class="btn btn-primary" id="sendWA" href="#" target="_blank" rel="noopener">Enviar pedido por WhatsApp</a><p class="help" style="text-align:center;margin-top:10px">Se abre WhatsApp con tu pedido listo. El costo de envío y la forma de pago te los confirmamos por ahí. Guardamos tu nombre y número para atender tus pedidos; no necesitas crear cuenta.</p>';
   syncWA();
 }
 var CAT_EMOJI={'anillos-mujer':'💍','anillos-hombre':'💍',cinturones:'⭐',gafas:'🕶️',navidad:'🎄',juguetes:'🧸',Aretes:'✨',Collares:'📿',Pulseras:'✨',Dijes:'✨'};
@@ -1396,7 +1402,7 @@ function renderOrders(){
     if(cancelling===o.id){foot='<div class="confirm"><span>¿Cancelar <b>'+esc(o.id)+'</b>? Se devolverán <b>'+units+' unidad'+(units>1?'es':'')+'</b> al inventario.'+(o.paid?' <b style="color:#A1231B">Ya estaba cobrado: recuerda devolver '+money(o.total)+' al cliente.</b>':'')+'</span><div class="acts"><button class="btn btn-ghost btn-sm" data-ocn="1">Volver</button><button class="btn btn-primary btn-sm" data-ocy="'+o.id+'">Sí, cancelar pedido</button></div></div>';}
     else{foot='<div class="ft"><div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><b style="font-family:var(--font-d);font-size:22px">'+money(o.total)+'</b>'+((o.status==='confirmado'||o.status==='entregado')?'<button class="paychip" data-pay="'+o.id+'" aria-pressed="'+!!o.paid+'" title="'+(o.paid?'Toca para deshacer':'Toca cuando el cliente te pague')+'">'+(o.paid?'&#10003; Cobrado':'Registrar cobro')+'</button>':'')+'</div><div class="acts">'+((o.status==='nuevo'||o.status==='confirmado')?'<button class="btn btn-ghost btn-sm" data-oc="'+o.id+'">Cancelar</button>':'')+(next?'<button class="btn btn-primary btn-sm" data-ost="'+o.id+'" data-to="'+next[0]+'">'+next[1]+'</button>':'')+'</div></div>';}
     return '<article class="order" id="ord-'+esc(o.id)+'"><header><h3>'+esc(o.id)+' · '+esc(o.name)+'</h3><span class="chips">'+slaChip(o)+'<span class="chip '+st[0]+'">'+st[1]+'</span></span></header>'+
-     '<div class="help">'+ago(o.ts)+' ('+d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'})+') · '+(o.delivery==='envio'?'Envío a '+esc(o.address||'-'):'Retiro')+(o.sample?' · ejemplo':'')+(o.email?' · <span title="Cuenta del cliente">'+esc(o.email)+'</span>':'')+'</div>'+
+     '<div class="help">'+ago(o.ts)+' ('+d.toLocaleDateString('es-EC',{day:'numeric',month:'short'})+', '+d.toLocaleTimeString('es-EC',{hour:'2-digit',minute:'2-digit'})+') · '+(o.delivery==='envio'?'Envío a '+esc(o.address||'-'):'Retiro')+(o.sample?' · ejemplo':'')+(o.email?' · <span title="Contacto del cliente">'+esc(contactOf(o.email))+'</span>':'')+'</div>'+
      '<ul class="o-items">'+o.items.map(function(i){return '<li><span>'+i.qty+' × '+esc(i.name)+'</span><b>'+money(i.price*i.qty)+'</b></li>';}).join('')+'</ul>'+(o.note?'<div class="help">Nota: '+esc(o.note)+'</div>':'')+evList(o)+(o.gift?'<div class="gift-tag"><svg class="ic" aria-hidden="true"><use href="#i-gift"/></svg> Para regalo'+(o.giftMsg?' · Tarjeta: “'+esc(o.giftMsg)+'”':'')+'</div>':'')+foot+'</article>';
   }).join('')+'</div>';}
   $('#v-pedidos').innerHTML=h;
@@ -1489,11 +1495,11 @@ document.addEventListener('click',function(e){
   if(t.dataset.rm){delete cart[t.dataset.rm];updateCart();return;}
   if(t.id==='sendWA'){
     e.preventDefault();
-    if(!me){pendingCheckout=true;closeCart();openAuth('checkout');return;}
-    if(isAdmin()){toast('Estás con la cuenta de administrador. Para hacer un pedido, sal e ingresa con una cuenta de cliente.');return;}
+    if(isAdmin()){toast('Estás con la cuenta de administrador. Sal de la administración para hacer un pedido.');return;}
     var ok=true;
-    $('#eName').classList.add('hidden');var ea=$('#eAddr');ea&&ea.classList.add('hidden');
+    $('#eName').classList.add('hidden');$('#ePhone').classList.add('hidden');var ea=$('#eAddr');ea&&ea.classList.add('hidden');
     if(!form.name.trim()){$('#eName').classList.remove('hidden');$('#fName').focus();ok=false;}
+    if(!normPhone(form.phone)){$('#ePhone').classList.remove('hidden');if(ok)$('#fPhone').focus();ok=false;}
     if(form.delivery==='envio'&&!form.address.trim()){ea.classList.remove('hidden');ok=false;}
     if(!ok)return;
     if(t.dataset.busy)return; t.dataset.busy='1';
@@ -1501,9 +1507,10 @@ document.addEventListener('click',function(e){
     var items=ids.map(function(k){return {id:k,qty:cart[k]};});
     var mobile=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.platform));
     var win=mobile?null:window.open('about:blank','_blank'); // en computadora se abre ya, para que el navegador no lo bloquee
-    api('/api/orders',{name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.gift?form.giftMsg.trim():'',items:items}).then(function(r){
+    saveClient();
+    api('/api/orders',{name:form.name.trim(),phone:form.phone.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.gift?form.giftMsg.trim():'',items:items}).then(function(r){
       delete t.dataset.busy;
-      if(!r||!r.ok){if(win)win.close();if(r&&r._status===401){pendingCheckout=true;closeCart();openAuth('checkout');return;}toast((r&&r.error)||'No se pudo enviar el pedido');loadCatalog().then(function(){renderGrid();renderCart();});return;}
+      if(!r||!r.ok){if(win)win.close();toast((r&&r.error)||'No se pudo enviar el pedido');loadCatalog().then(function(){renderGrid();renderCart();});return;}
       var oid=r.order.id,url=waUrl(oid,r.order);
       var o={id:oid,paid:false,ts:r.order.ts,name:form.name.trim(),delivery:form.delivery,address:form.address.trim(),note:form.note.trim(),gift:form.gift,giftMsg:form.giftMsg.trim(),status:'nuevo',total:r.order.total,
         items:ids.map(function(k){var p=byId(k);return {id:k,name:p.name,qty:cart[k],price:p.price};})};
@@ -1596,6 +1603,7 @@ document.addEventListener('keydown',function(e){if(e.key==='Escape'){closeCart()
 document.addEventListener('input',function(e){
   var t=e.target;
   if(t.id==='fName'){form.name=t.value;syncWA();$('#eName').classList.add('hidden');}
+  if(t.id==='fPhone'){form.phone=t.value;$('#ePhone').classList.add('hidden');}
   else if(t.id==='fAddr'){form.address=t.value;syncWA();}
   else if(t.id==='fNote'){form.note=t.value;syncWA();}
   else if(t.id==='fGiftMsg'){form.giftMsg=t.value.slice(0,150);$('#giftCount').textContent=form.giftMsg.length+'/150';syncWA();}
@@ -1727,18 +1735,18 @@ function renderCustomers(){
   var buyers=cuData.filter(function(c){return c.orders>0;}), rec=cuData.filter(function(c){return c.orders>1;});
   var spent=buyers.reduce(function(t,c){return t+c.spent;},0);
   el.innerHTML='<h1>Clientes</h1><p class="sub">Quién compra en tu tienda. Toca un cliente para ver su historial de pedidos.</p>'+
-   '<div class="kpis"><div class="kpi"><small>Cuentas creadas</small><b>'+cuData.length+'</b></div><div class="kpi"><small>Ya compraron</small><b>'+buyers.length+'</b></div><div class="kpi"><small>Compran de nuevo</small><b>'+rec.length+'</b></div><div class="kpi"><small>Gasto promedio</small><b>'+money(buyers.length?spent/buyers.length:0)+'</b></div></div>'+
-   '<div class="bar"><div class="grp"><input class="field" id="cuQ" style="width:260px" type="search" placeholder="Buscar nombre o correo" value="'+esc(cuQ)+'" aria-label="Buscar cliente"></div><div class="grp"><button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button><button class="btn btn-ghost btn-sm" id="cuRefresh">Actualizar</button></div></div><div id="cuList"></div>';
+   '<div class="kpis"><div class="kpi"><small>Clientes registrados</small><b>'+cuData.length+'</b></div><div class="kpi"><small>Ya compraron</small><b>'+buyers.length+'</b></div><div class="kpi"><small>Compran de nuevo</small><b>'+rec.length+'</b></div><div class="kpi"><small>Gasto promedio</small><b>'+money(buyers.length?spent/buyers.length:0)+'</b></div></div>'+
+   '<div class="bar"><div class="grp"><input class="field" id="cuQ" style="width:260px" type="search" placeholder="Buscar nombre, número o correo" value="'+esc(cuQ)+'" aria-label="Buscar cliente"></div><div class="grp"><button class="btn btn-ghost btn-sm xl-btn" data-xlsx="1"><svg class="ic" aria-hidden="true"><use href="#i-xl"/></svg>Descargar Excel</button><button class="btn btn-ghost btn-sm" id="cuRefresh">Actualizar</button></div></div><div id="cuList"></div>';
   drawCustomers();
 }
 function drawCustomers(){
-  var l=cuData.filter(function(c){return !cuQ||(c.name+' '+c.email).toLowerCase().indexOf(cuQ)>-1;});
+  var l=cuData.filter(function(c){var qd=normPhone(cuQ);return !cuQ||(c.name+' '+c.email+' '+contactOf(c.email)).toLowerCase().indexOf(cuQ)>-1||(qd&&c.email==='tel:'+qd);});
   if(!l.length){$('#cuList').innerHTML='<div class="empty"><strong>'+(cuData.length?'Sin resultados':'Aún no hay clientes')+'</strong>'+(cuData.length?'Prueba con otro nombre o correo.':'Aparecerán aquí cuando creen su cuenta.')+'</div>';return;}
   $('#cuList').innerHTML='<div class="cus">'+l.map(function(c){
     var tag=c.orders>1?'<span class="chip att">Recurrente</span>':c.orders?'':'<span class="chip">Sin compras</span>';
-    return '<div class="cu"><button class="cu-h" data-cu="'+c.id+'" aria-expanded="'+!!cuOpen[c.id]+'"><span class="av">'+esc((c.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="cu-n"><b>'+esc(c.name)+'</b><small>'+esc(c.email)+(c.google?' · Google':'')+'</small></span>'+tag+
+    return '<div class="cu"><button class="cu-h" data-cu="'+c.id+'" aria-expanded="'+!!cuOpen[c.id]+'"><span class="av">'+esc((c.name||'?').trim().charAt(0).toUpperCase())+'</span><span class="cu-n"><b>'+esc(c.name)+'</b><small>'+esc(contactOf(c.email))+(c.google?' · Google':'')+'</small></span>'+tag+
       '<span class="cu-s"><b>'+money(c.spent)+'</b><small>'+c.orders+' pedido'+(c.orders===1?'':'s')+(c.last?' · último '+ago(c.last):'')+'</small></span></button>'+
-      (cuOpen[c.id]?'<div class="cu-b"><div class="cu-act"><button class="lnk" data-rst="'+c.id+'" style="padding-left:0">Restablecer contraseña</button>'+(cuTemp[c.id]?'<span class="temp">Contraseña temporal: <b>'+esc(cuTemp[c.id])+'</b> · envíasela por WhatsApp y pídele que la cambie en Mis pedidos.</span>':'')+'</div>'+(cuOrders[c.id]?(cuOrders[c.id].length?cuOrders[c.id].slice(0,10).map(function(o){var st=STATUS[o.status]||STATUS.nuevo;return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+'</b><small>'+fdt(o.ts)+' · '+o.items.map(function(i){return i.qty+'× '+esc(i.name);}).join(', ')+(o.gift?' · regalo':'')+'</small></div></div><div class="chips"><span class="chip '+st[0]+'">'+st[1]+'</span><b>'+money(o.total)+'</b></div></div>';}).join('')+(cuOrders[c.id].length>10?'<p class="help">Mostrando los 10 más recientes de '+cuOrders[c.id].length+'. El detalle completo está en Pedidos o en el CSV.</p>':''):'<p class="sub" style="margin:0">Aún no ha hecho pedidos. Cliente desde '+fdt(c.created_at)+'.</p>'):'<p class="sub" style="margin:0">Cargando…</p>')+'</div>':'')+'</div>';
+      (cuOpen[c.id]?'<div class="cu-b"><div class="cu-act">'+(String(c.email).indexOf('tel:')===0?'<a class="lnk" style="padding-left:0" href="https://wa.me/'+esc(String(c.email).slice(4))+'" target="_blank" rel="noopener">Escribir por WhatsApp</a>':'<button class="lnk" data-rst="'+c.id+'" style="padding-left:0">Restablecer contraseña</button>')+(cuTemp[c.id]?'<span class="temp">Contraseña temporal: <b>'+esc(cuTemp[c.id])+'</b> · envíasela por WhatsApp y pídele que la cambie en Mis pedidos.</span>':'')+'</div>'+(cuOrders[c.id]?(cuOrders[c.id].length?cuOrders[c.id].slice(0,10).map(function(o){var st=STATUS[o.status]||STATUS.nuevo;return '<div class="row-simple"><div class="l"><div><b>'+esc(o.id)+'</b><small>'+fdt(o.ts)+' · '+o.items.map(function(i){return i.qty+'× '+esc(i.name);}).join(', ')+(o.gift?' · regalo':'')+'</small></div></div><div class="chips"><span class="chip '+st[0]+'">'+st[1]+'</span><b>'+money(o.total)+'</b></div></div>';}).join('')+(cuOrders[c.id].length>10?'<p class="help">Mostrando los 10 más recientes de '+cuOrders[c.id].length+'. El detalle completo está en Pedidos o en el CSV.</p>':''):'<p class="sub" style="margin:0">Aún no ha hecho pedidos. Cliente desde '+fdt(c.created_at)+'.</p>'):'<p class="sub" style="margin:0">Cargando…</p>')+'</div>':'')+'</div>';
   }).join('')+'</div>';
 }
 function toggleCustomer(id){cuOpen[id]=!cuOpen[id];drawCustomers();
@@ -1833,9 +1841,9 @@ function buildWorkbook(d){
   var sale=function(o){return o.status==='confirmado'||o.status==='entregado';};
   var D=function(ts,s){return {v:xlDate(ts),s:s||4};}, M=function(n,s){return {v:r2(n),s:s||3};};
   // Pedidos
-  var P=[['Pedido','Fecha','Cliente','Correo','Entrega','Dirección','Nota','Regalo','Mensaje de tarjeta','Estado','Cobro','Unidades','Total','Confirmado el','Entregado el','Cobrado el']];
+  var P=[['Pedido','Fecha','Cliente','Contacto','Entrega','Dirección','Nota','Regalo','Mensaje de tarjeta','Estado','Cobro','Unidades','Total','Confirmado el','Entregado el','Cobrado el']];
   d.orders.forEach(function(o){var e=ev[o.id]||{};
-    P.push([o.id,D(o.ts),o.name,o.email||'',o.delivery==='envio'?'Envío':'Retiro en tienda',{v:o.address||'',s:13},{v:o.note||'',s:13},o.gift?'Sí':'No',{v:o.gift_msg||'',s:13},
+    P.push([o.id,D(o.ts),o.name,contactOf(o.email),o.delivery==='envio'?'Envío':'Retiro en tienda',{v:o.address||'',s:13},{v:o.note||'',s:13},o.gift?'Sí':'No',{v:o.gift_msg||'',s:13},
       {v:XST[o.status]||o.status,s:o.status==='cancelado'?12:o.status==='nuevo'?11:2},
       sale(o)?{v:o.paid?'Cobrado':'Pendiente',s:o.paid?10:11}:{v:'—',s:2},
       units[o.id]||0,M(o.total),D(e['Confirmado']),D(e['Entregado']),D(o.paid?(e['Cobro registrado']||e['Marcado como cobrado']):null)]);});
@@ -1848,8 +1856,8 @@ function buildWorkbook(d){
   d.products.forEach(function(p){var al=p.stock<=0?'Agotado':p.stock<=LOW?'Poco stock':'OK';
     I.push([p.code||'',p.name,catName(p.cat),M(p.price),p.stock,M(p.price*p.stock),p.pub?'Publicado':'Oculto',p.has_img?'Sí':'No',{v:al,s:al==='Agotado'?12:al==='Poco stock'?11:10},D(p.updated_at)]);});
   // Clientes
-  var C=[['Nombre','Correo','Cliente desde','Pedidos','Total comprado','Cobrado','Por cobrar','Último pedido']];
-  d.customers.forEach(function(c){C.push([c.name,c.email,D(c.created_at,5),c.orders,M(c.spent),M(c.paid),M(c.spent-c.paid),D(c.last)]);});
+  var C=[['Nombre','Contacto','Cliente desde','Pedidos','Total comprado','Cobrado','Por cobrar','Último pedido']];
+  d.customers.forEach(function(c){C.push([c.name,contactOf(c.email),D(c.created_at,5),c.orders,M(c.spent),M(c.paid),M(c.spent-c.paid),D(c.last)]);});
   // Ventas por mes
   var mo={};d.orders.forEach(function(o){var k=new Date(o.ts-5*3600e3).toISOString().slice(0,7),m=mo[k]=mo[k]||{n:0,t:0,p:0,c:0,pend:0};
     if(sale(o)){m.n++;m.t+=o.total;if(o.paid)m.p+=o.total;}else if(o.status==='cancelado')m.c++;else m.pend++;});
@@ -1926,14 +1934,14 @@ function syncWho(){
   if(me&&!isAdmin()&&!form.name)form.name=me.name;
 }
 function authSync(){
-  $('#aTitle').textContent='Ingresar';
-  $('#aHint').textContent=(authReason==='checkout'?'Para enviar tu pedido, ingresa con tu correo y una contraseña. Tu carrito se guarda. ':'')+'¿Primera vez? Escribe tu correo y crea una contraseña (mínimo 8 caracteres): tu cuenta se crea sola.';
-  $('#aGo').textContent='Continuar';
+  $('#aTitle').textContent='Administración';
+  $('#aHint').textContent='Acceso solo para el equipo de Velora. Para comprar no necesitas cuenta.';
+  $('#aGo').textContent='Entrar';
   $('#aErr').classList.add('hidden');
   $('#gBtn').classList.toggle('hidden',!googleId);
 }
 function pwForm(id){return '<form class="pwf" id="'+id+'" novalidate><h3>Cambiar contraseña</h3><div class="two"><label class="lb">Contraseña actual<input class="field" name="current" type="password" autocomplete="current-password"></label><label class="lb">Nueva contraseña<input class="field" name="next" type="password" autocomplete="new-password" minlength="8"></label></div><span class="err hidden" data-pwe></span><button class="btn btn-ghost btn-sm" type="submit">Guardar contraseña</button></form>';}
-function openAuth(wantAdmin){$('#aForgot').href='https://wa.me/'+settings.wa+'?text='+encodeURIComponent('Hola Velora, olvidé la contraseña de mi cuenta en la tienda. Mi correo es: ');
+function openAuth(wantAdmin){
   authReason=typeof wantAdmin==='string'?wantAdmin:'';authMode='login';$('#aform').reset();authSync();
   $('#authModal').classList.add('on');setTimeout(function(){$('#aform').email.focus();},50);
   if(googleId)gInit();
