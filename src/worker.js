@@ -69,6 +69,12 @@ const clearAttempts = (env, key) => env.DB.prepare('DELETE FROM login_attempts W
 const publicUser = (u) => (u ? { id: u.id, email: u.email, name: u.name, role: u.role } : null);
 
 /* ---------- auth ---------- */
+// "maria.lopez93@gmail.com" -> "Maria Lopez" (el cliente escribe su nombre real al hacer el pedido)
+function nameFromEmail(email) {
+  const n = email.split('@')[0].replace(/[0-9]+/g, ' ').replace(/[._+-]+/g, ' ').trim().split(/\s+/)
+    .filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(' ');
+  return (n || 'Cliente').slice(0, 80);
+}
 async function login(req, env) {
   const b = await req.json().catch(() => ({}));
   const email = clean(b.email, 120).toLowerCase();
@@ -91,6 +97,28 @@ async function login(req, env) {
       "INSERT INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'admin', ?,?,?)")
       .bind(email, 'Administración', hash, salt, Date.now()).run();
     user = { id: r.meta.last_row_id, email, name: 'Administración', role: 'admin', pass_hash: hash, pass_salt: salt };
+  }
+
+  // Ingreso único: si el correo no tiene cuenta, se crea una de cliente con ese correo y contraseña.
+  if (!user) {
+    if (env.ADMIN_EMAIL && email === env.ADMIN_EMAIL.toLowerCase()) {
+      await Promise.all(keys.map((k) => noteAttempt(env, k)));
+      return fail(401, 'Correo o contraseña incorrectos.');
+    }
+    if (pass.length < 8 || pass.length > 100) return fail(400, 'Es tu primera vez: crea una contraseña de al menos 8 caracteres.');
+    const made = await env.DB.prepare('SELECT COUNT(*) c FROM login_attempts WHERE k = ? AND ts > ?').bind('r:' + ip, Date.now() - 3600e3).first();
+    if (made.c >= 5) return fail(429, 'Se crearon varias cuentas desde esta conexión. Intenta en una hora.');
+    const name = nameFromEmail(email);
+    const salt = rand(16);
+    const hash = await hashPass(pass, salt);
+    // OR IGNORE: si dos pestañas crean la misma cuenta a la vez, la segunda no falla con error de base de datos
+    const r = await env.DB.prepare(
+      "INSERT OR IGNORE INTO users(email,name,role,pass_hash,pass_salt,created_at) VALUES(?,?, 'cliente', ?,?,?)")
+      .bind(email, name, hash, salt, Date.now()).run();
+    if (!r.meta.changes) return fail(409, 'Intenta de nuevo.');
+    await noteAttempt(env, 'r:' + ip);
+    const nu = { id: r.meta.last_row_id, email, name, role: 'cliente' };
+    return json({ ok: true, created: true, user: publicUser(nu) }, 200, { 'set-cookie': await startSession(env, nu) });
   }
 
   let ok = false;

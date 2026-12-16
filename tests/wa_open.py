@@ -4,8 +4,8 @@ R={'ok':0,'f':0}
 def ok(c,m): R['ok' if c else 'f']+=1; print(('OK    ' if c else 'FALLA ')+m)
 def cliente(pg,tag):
     pg.goto('http://localhost:8787/'); pg.wait_for_selector('#grid [data-add]')
-    pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.click('#aSwap'); pg.wait_for_selector('#aform [name=name]:visible')
-    pg.fill('#aform [name=name]','Ana'); pg.fill('#aform [name=email]','ana%s%d@x.com'%(tag,int(time.time()*1000))); pg.fill('#aform [name=password]','claveAna123'); pg.click('#aGo'); pg.wait_for_timeout(1500)
+    pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); 
+    pg.fill('#aform [name=email]','ana%s%d@x.com'%(tag,int(time.time()*1000))); pg.fill('#aform [name=password]','claveAna123'); pg.click('#aGo'); pg.wait_for_timeout(1500)
 def armar(pg):
     pg.locator('#grid [data-add]').first.click(); pg.wait_for_timeout(150); pg.click('#openCart'); pg.wait_for_timeout(300); pg.fill('#fName','Ana')
 with sync_playwright() as p:

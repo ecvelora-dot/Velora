@@ -24,7 +24,7 @@ with sync_playwright() as p:
     n=len(ctx.pages); pg.click('#sendWA'); pg.wait_for_timeout(600)
     ok(pg.locator('#authModal.on').count()==1 and len(ctx.pages)==n,'sin cuenta: pide ingresar y NO abre WhatsApp')
     ok('olvidaste' in pg.inner_text('#authModal').lower(),'el login ofrece "¿Olvidaste tu contraseña?"')
-    pg.click('#aSwap'); em='lu%d@x.com'%int(time.time()); pg.fill('#aform [name=name]','Lu Mar'); pg.fill('#aform [name=email]',em); pg.fill('#aform [name=password]','claveLu123'); pg.click('#aGo'); pg.wait_for_timeout(1800)
+    em='lu%d@x.com'%int(time.time()); pg.fill('#aform [name=email]',em); pg.fill('#aform [name=password]','claveLu123'); pg.click('#aGo'); pg.wait_for_timeout(1800)
     ok(pg.locator('#drawer.on').count()==1 and pg.is_checked('#fGift'),'tras crear cuenta vuelve al carrito con todo')
     urls=[]; ctx.on('request',lambda r: urls.append(r.url) if 'wa.me' in r.url else None)
     with ctx.expect_page() as wa: pg.click('#sendWA')
