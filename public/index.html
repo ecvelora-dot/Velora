@@ -1192,7 +1192,8 @@ function buildMsg(oid,order){
   l.push('','¡Gracias! 💛');
   return l.join('\n');
 }
-function waUrl(oid,order){return 'https://wa.me/'+settings.wa+'?text='+encodeURIComponent(buildMsg(oid,order));}
+// api.whatsapp.com/send en vez de wa.me: la redirección de wa.me daña los emojis en WhatsApp de computadora (salen como �)
+function waUrl(oid,order){return 'https://api.whatsapp.com/send?phone='+settings.wa+'&text='+encodeURIComponent(buildMsg(oid,order));}
 function syncWA(){var a=$('#sendWA');if(a)a.href=waUrl();}
 
 /* ---------- admin ---------- */

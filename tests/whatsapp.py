@@ -9,7 +9,7 @@ CASES=[ {'am4':1}, {'ah0':1,'pr0':1,'pr1':1}, {'ll6x':0} ]
 CASES=[ {'ah0':1,'pr0':1,'pr1':1}, {'ci1':3,'ga2':2}, {'ll0':7,'pr4':3,'am11':2,'ju2':1}, {'pr7':2} ]
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':1366,'height':860}); pg=ctx.new_page(); errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    wa=[]; ctx.on('request',lambda r: wa.append(r.url) if 'wa.me' in r.url else None)
+    wa=[]; ctx.on('request',lambda r: wa.append(r.url) if 'api.whatsapp.com/send' in r.url else None)
     # admin pone un precio "difícil" para probar redondeo
     pg.goto('http://localhost:8787/'); pg.wait_for_selector('#grid [data-add]')
     pg.click('#toAdmin'); pg.wait_for_selector('#authModal.on'); pg.fill('#aform [name=email]','admin@velora.test'); pg.fill('#aform [name=password]','ClaveDePrueba-123'); pg.click('#aGo'); pg.wait_for_timeout(2500)
@@ -29,6 +29,8 @@ with sync_playwright() as p:
         with ctx.expect_page() as w: pg.click('#sendWA')
         w.value.wait_for_timeout(900); w.value.close()
         msg=Q.unquote(wa[-1].split('text=')[1])
+        u=wa[-1]; ok(u.startswith('https://api.whatsapp.com/send?phone=593991793896&text='),'abre api.whatsapp.com (emojis intactos también en computadora)')
+        ok('✨ ¡Hola Velora! Quiero hacer mi pedido 🛍️' in msg and '🧾 Pedido V-' in msg and '💰 Total:' in msg and '👤 Nombre:' in msg and '\ufffd' not in msg,'emojis completos, sin caracteres dañados (�)')
         exp_total=round(sum(cat[k]['price']*q for k,q in case.items()),2)
         lines=re.findall(r'(\d+) × \$([\d.]+) = \$([\d.]+)',msg)
         tot=float(re.search(r'Total: \$([\d.]+)',msg).group(1))

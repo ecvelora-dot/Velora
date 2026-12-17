@@ -14,7 +14,7 @@ with sync_playwright() as p:
     b=p.chromium.launch()
     ctx=b.new_context(viewport={'width':390,'height':844},is_mobile=True,has_touch=True); pg=ctx.new_page()
     errs=[]; pg.on('pageerror',lambda e:errs.append(str(e)))
-    wa=[]; ctx.on('request',lambda q: wa.append(q.url) if 'wa.me' in q.url else None)
+    wa=[]; ctx.on('request',lambda q: wa.append(q.url) if 'api.whatsapp.com/send' in q.url else None)
     pg.goto(B+'/'); pg.wait_for_selector('#grid [data-add]')
     pg.locator('#grid [data-add]').first.click(); pg.wait_for_timeout(200); pg.click('#openCart'); pg.wait_for_timeout(300)
     ok(pg.locator('#fPhone').count()==1 and pg.get_attribute('#fPhone','type')=='tel','el carrito pide "Tu número de WhatsApp" (teclado numérico)')
@@ -22,7 +22,7 @@ with sync_playwright() as p:
     ok(pg.locator('#ePhone:visible').count()==1 and pg.locator('#authModal.on').count()==0,'sin número: avisa en el mismo carrito y NO pide cuenta')
     pg.fill('#fPhone','12'); pg.click('#sendWA'); pg.wait_for_timeout(400); ok(pg.locator('#ePhone:visible').count()==1,'número incompleto: avisa')
     pg.fill('#fPhone','099 123 4567'); pg.click('#sendWA'); pg.wait_for_timeout(2500)
-    ok(pg.locator('#openWA').count()==1 and any('wa.me' in u for u in wa),'con nombre y número: registra el pedido y abre WhatsApp sin cuenta')
+    ok(pg.locator('#openWA').count()==1 and any('api.whatsapp.com/send' in u for u in wa),'con nombre y número: registra el pedido y abre WhatsApp sin cuenta')
     oid=pg.inner_text('.done h3')
     # segunda compra con el mismo número escrito distinto: mismo cliente
     pg.goto('about:blank'); pg.goto(B+'/'); pg.wait_for_selector('#grid [data-add]')

@@ -25,7 +25,7 @@ with sync_playwright() as p:
     ok(pg.locator('#authModal.on').count()==0 and len(ctx.pages)==n and pg.locator('#ePhone:visible').count()==1,'sin número: lo pide en el carrito, NO pide cuenta ni abre WhatsApp')
     pg.fill('#fPhone','0991112233')
     ok(pg.locator('#drawer.on').count()==1 and pg.is_checked('#fGift'),'el carrito conserva todo mientras completa el número')
-    urls=[]; ctx.on('request',lambda r: urls.append(r.url) if 'wa.me' in r.url else None)
+    urls=[]; ctx.on('request',lambda r: urls.append(r.url) if 'api.whatsapp.com/send' in r.url else None)
     with ctx.expect_page() as wa: pg.click('#sendWA')
     wa.value.wait_for_timeout(1500); msg=Q.unquote(urls[-1]) if urls else ''; wa.value.close()
     ok('V-' in msg and 'Es para regalo' in msg and 'Feliz día' in msg,'WhatsApp con número de pedido, regalo y tarjeta')
