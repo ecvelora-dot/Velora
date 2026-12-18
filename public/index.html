@@ -996,8 +996,10 @@ var CATS={'anillos-mujer':'Anillos mujer','anillos-hombre':'Anillos hombre','cin
 var BASE_CATS=Object.assign({},CATS);
 /* categorías creadas desde "Mi tienda": se guardan en settings.cats [{k,l}] y se publican en la tienda */
 function applyCats(){
-  var c=Object.assign({},BASE_CATS);
-  (Array.isArray(settings.cats)?settings.cats:[]).forEach(function(x){if(x&&x.k&&x.l&&!BASE_CATS[x.k])c[x.k]=x.l;});
+  // categorías de fábrica (menos las eliminadas) + nombres cambiados + las creadas por la tienda
+  var c={},off=Array.isArray(settings.catsOff)?settings.catsOff:[];
+  Object.keys(BASE_CATS).forEach(function(k){if(off.indexOf(k)<0)c[k]=BASE_CATS[k];});
+  (Array.isArray(settings.cats)?settings.cats:[]).forEach(function(x){if(x&&x.k&&x.l)c[x.k]=x.l;});
   CATS=c;
 }
 function catSlug(l){return String(l).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/ñ/g,'n').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);}
@@ -1010,14 +1012,15 @@ function addCat(label){
   if(same)return {k:same,existed:true};
   var base=catSlug(label);if(!base)return {error:'Usa letras o números en el nombre.'};
   var k=base,i=2;while(CATS[k])k=base+'-'+(i++);
-  settings.cats=(settings.cats||[]).concat([{k:k,l:label}]);applyCats();
+  settings.catsOff=(settings.catsOff||[]).filter(function(x){return x!==k;});
+  settings.cats=(settings.cats||[]).filter(function(c){return c.k!==k;}).concat([{k:k,l:label}]);applyCats();
   return {k:k};
 }
 function catsChanged(){save();renderPills();renderGrid();renderFooter();}
 
 /* ---------- estado ---------- */
 var products=[], orders=[], moves=[], me=null, googleId='';
-var settings={wa:'593991793896',city:'',hours:'',ig:'',pay:'',ship:'',xmas:true,low:3,cats:[]};
+var settings={wa:'593991793896',city:'',hours:'',ig:'',pay:'',ship:'',xmas:true,low:3,cats:[],catsOff:[]};
 var snap={products:{},orders:{},settings:'',moves:0};
 var cart={}; var filter='todo'; var query=''; var invCat='todo'; var invQ='';
 var editing=null, newImg=null, view='tienda';
@@ -1463,15 +1466,15 @@ function renderOrders(){
 function catsPanel(){
   applyCats();
   var rows=Object.keys(CATS).map(function(k){
-    var n=catCount(k),np=catCount(k,true),fixed=!!BASE_CATS[k];
-    var state=np?'<span class="cat-st on">En la tienda</span>':'<span class="cat-st">'+(fixed?'Sin productos publicados':'Aún no visible')+'</span>';
-    return '<div class="cat-row"><div class="cat-name">'+(fixed?'<b>'+esc(CATS[k])+'</b>':'<input class="field" id="catIn-'+esc(k)+'" value="'+esc(CATS[k])+'" maxlength="40" aria-label="Nombre de la categoría">')+
+    var n=catCount(k),np=catCount(k,true);
+    var state=np?'<span class="cat-st on">En la tienda</span>':'<span class="cat-st">Aún no visible</span>';
+    return '<div class="cat-row"><div class="cat-name"><input class="field" id="catIn-'+esc(k)+'" value="'+esc(CATS[k])+'" maxlength="40" aria-label="Nombre de la categoría">'+
       '<small>'+n+(n===1?' producto':' productos')+'</small></div>'+state+
-      '<div class="cat-acts">'+(fixed?'<span class="cat-fix">Fija</span>':'<button type="button" class="btn btn-ghost btn-sm" data-cat-ren="'+esc(k)+'">Guardar</button><button type="button" class="btn btn-ghost btn-sm cat-del" data-cat-del="'+esc(k)+'" aria-label="Eliminar categoría">Eliminar</button>')+'</div></div>';
+      '<div class="cat-acts"><button type="button" class="btn btn-ghost btn-sm" data-cat-ren="'+esc(k)+'">Guardar</button><button type="button" class="btn btn-ghost btn-sm cat-del" data-cat-del="'+esc(k)+'" aria-label="Eliminar categoría '+esc(CATS[k])+'">Eliminar</button></div></div>';
   }).join('');
-  return '<div class="panel" id="catsPanel"><h2>Categorías</h2><p class="help" style="margin:-6px 0 14px">Crea las categorías de tu tienda. Aparecen en la página principal, en el menú y en Google en cuanto tengan al menos un producto publicado.</p>'+
+  return '<div class="panel" id="catsPanel"><h2>Categorías</h2><p class="help" style="margin:-6px 0 14px">Crea, cambia de nombre o elimina las categorías de tu tienda. Cada una aparece en la página principal y en Google cuando tiene al menos un producto publicado. Solo se puede eliminar una categoría vacía.</p>'+
     '<div class="cat-new"><input class="field" id="catNew" maxlength="40" placeholder="Ej: Aretes" aria-label="Nombre de la nueva categoría"><button type="button" class="btn btn-primary" id="catAdd">Agregar</button></div><span class="err hidden" id="catErr"></span>'+
-    '<div class="cat-list">'+rows+'</div></div>';
+    '<div class="cat-list">'+(rows||'<p class="help" style="padding:16px 0 0">Aún no hay categorías. Crea la primera arriba.</p>')+'</div></div>';
 }
 function renderSettings(){
   var s=settings;
@@ -1508,7 +1511,7 @@ function openModal(id){
   $('#mTitle').textContent=editing?'Editar producto':'Nuevo producto';
   $('#mSaveNew').classList.toggle('hidden',!!editing);
   if(editing){f.name.value=editing.name;f.code.value=editing.code;f.cat.value=editing.cat;f.price.value=editing.price;f.stock.value=editing.stock;f.desc.value=editing.desc||'';f.pub.checked=editing.pub;$('#prev').src=editing.img||BLANK;}
-  else{$('#prev').src=BLANK;f.cat.value=(invCat!=='todo'?invCat:lastCat);}
+  else{$('#prev').src=BLANK;var dc=invCat!=='todo'&&CATS[invCat]?invCat:(CATS[lastCat]?lastCat:Object.keys(CATS)[0]);if(dc)f.cat.value=dc;else{f.cat.value='__new';$('#newCatRow').classList.remove('hidden');}}
   $('#mRmImg').classList.toggle('hidden',!(editing&&editing.img));
   $('#modal').classList.add('on'); setTimeout(function(){f.name.focus();},50);
 }
@@ -1535,10 +1538,15 @@ document.addEventListener('click',function(e){
   if(t.dataset.catRen){var k=t.dataset.catRen,inp=$('#catIn-'+k),nl=(inp.value||'').replace(/\s+/g,' ').trim().slice(0,40);
     if(!nl){toast('Escribe un nombre');return;}
     if(Object.keys(CATS).some(function(x){return x!==k&&CATS[x].toLowerCase()===nl.toLowerCase();})){toast('Ya existe una categoría con ese nombre');return;}
-    settings.cats=settings.cats.map(function(c){return c.k===k?{k:k,l:nl}:c;});catsChanged();renderSettings();toast('Nombre actualizado');return;}
+    var cs=(settings.cats||[]).filter(function(c){return c.k!==k;});cs.push({k:k,l:nl});
+    // se conserva el orden original: las de fábrica quedan donde estaban
+    settings.cats=(settings.cats||[]).some(function(c){return c.k===k;})?(settings.cats||[]).map(function(c){return c.k===k?{k:k,l:nl}:c;}):cs;
+    catsChanged();renderSettings();toast('Nombre actualizado');return;}
   if(t.dataset.catDel){var kd=t.dataset.catDel,n=catCount(kd);if(n){toast('Primero mueve sus '+n+(n===1?' producto':' productos')+' a otra categoría');return;}
     if(!confirm('¿Eliminar la categoría “'+CATS[kd]+'”?'))return;
-    settings.cats=settings.cats.filter(function(c){return c.k!==kd;});if(filter===kd)filter='todo';catsChanged();renderSettings();toast('Categoría eliminada');return;}
+    settings.cats=(settings.cats||[]).filter(function(c){return c.k!==kd;});
+    if(BASE_CATS[kd]&&(settings.catsOff||[]).indexOf(kd)<0)settings.catsOff=(settings.catsOff||[]).concat([kd]);
+    if(filter===kd)filter='todo';if(invFilter===kd)invFilter='todo';catsChanged();renderSettings();toast('Categoría eliminada');return;}
   if(t.dataset.cat&&t.closest('#pills')){var cb=$('#catbar'),st=cb.classList.contains('stuck');setFilter(t.dataset.cat,false);
     // si la barra está fija arriba, se vuelve al inicio de los productos para ver el resultado
     if(st){var g=$('#grid').getBoundingClientRect().top+window.scrollY-hd.offsetHeight-cb.offsetHeight-8;window.scrollTo({top:g,behavior:'smooth'});}return;}
@@ -1685,6 +1693,7 @@ $('#pform').addEventListener('submit',function(e){
   var code=f.code.value.trim();
   chk('name',!f.name.value.trim());chk('price',f.price.value===''||+f.price.value<0);chk('stock',f.stock.value===''||+f.stock.value<0);
   chk('code',!!code&&products.some(function(p){return p.code===code&&p!==editing;}));
+  if(!f.cat.value||f.cat.value==='__new'){var ec=$('#newCatErr');ec.textContent='Elige una categoría o crea una nueva.';ec.classList.remove('hidden');ok=false;}
   if(!ok)return;
   var d={name:f.name.value.trim(),code:code,cat:f.cat.value,price:+(+f.price.value).toFixed(2),desc:f.desc.value.trim(),pub:f.pub.checked};
   var stock=Math.floor(+f.stock.value), msg;

@@ -238,7 +238,7 @@ async function catalog(env) {
   ]);
   // al público solo se le muestra lo necesario
   const pub = {};
-  for (const k of ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low', 'cats']) if (k in settings) pub[k] = settings[k];
+  for (const k of ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low', 'cats', 'catsOff']) if (k in settings) pub[k] = settings[k];
   return json({ ok: true, products: results.map(rowToProduct), settings: pub, googleClientId: env.GOOGLE_CLIENT_ID || '' });
 }
 
@@ -375,7 +375,7 @@ const SETTING_KEYS = ['wa', 'city', 'hours', 'ig', 'pay', 'ship', 'xmas', 'low']
 const BASE_CATS = ['anillos-mujer', 'anillos-hombre', 'cinturones', 'gafas', 'navidad', 'juguetes'];
 function cleanCats(list) {
   if (!Array.isArray(list)) return null;
-  const out = [], seen = new Set(BASE_CATS);
+  const out = [], seen = new Set();
   for (const c of list.slice(0, 40)) {
     const k = String(c && c.k || '').toLowerCase().slice(0, 40), l = clean(c && c.l, 40);
     if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(k) || !l || seen.has(k)) continue;
@@ -432,6 +432,11 @@ async function adminSync(req, env) {
     const st = b.settings;
     if ('wa' in st && !/^\d{8,15}$/.test(String(st.wa))) return fail(400, 'El WhatsApp debe tener solo números, con código de país (ej. 593991234567).');
     if ('low' in st && !(Number.isInteger(+st.low) && +st.low >= 0 && +st.low <= 99)) return fail(400, 'El aviso de stock bajo debe ser un número entre 0 y 99.');
+    if ('catsOff' in st) {
+      if (!Array.isArray(st.catsOff)) return fail(400, 'La lista de categorías no es válida.');
+      const off = [...new Set(st.catsOff.map(String).filter((k) => BASE_CATS.includes(k)))];
+      stmts.push(env.DB.prepare('INSERT INTO settings(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v').bind('catsOff', JSON.stringify(off)));
+    }
     if ('cats' in st) {
       const cats = cleanCats(st.cats);
       if (!cats) return fail(400, 'La lista de categorías no es válida.');
@@ -538,8 +543,9 @@ const CAT_INFO = {
 };
 // CI = categorías fijas + las creadas en el panel; se arma por petición en seoRoute
 let CI = CAT_INFO;
-function withCustomCats(cats) {
+function withCustomCats(cats, off) {
   const out = { ...CAT_INFO };
+  for (const k of Array.isArray(off) ? off : []) delete out[k];
   for (const { k, l } of cleanCats(cats) || [])
     out[k] = [l, l + ' de Velora Jewelry', l, l + ' de Velora Jewelry, tienda en línea de joyas y accesorios en Ecuador. Precios en dólares y pedido por WhatsApp.'];
   return out;
@@ -567,7 +573,7 @@ async function seoData(env) {
     env.DB.prepare(`SELECT ${PRODUCT_COLS} FROM products WHERE pub = 1 ORDER BY rowid`).all(),
     readSettings(env),
   ]);
-  const ci = withCustomCats(settings.cats);
+  const ci = withCustomCats(settings.cats, settings.catsOff);
   const order = Object.keys(ci), rank = (c) => (order.indexOf(c) + 1 || 99);
   const products = results.map((r) => ({ ...rowToProduct(r), updated: r.updated_at || 0 })).sort((a, b) => rank(a.cat) - rank(b.cat));
   return { products, s: settings, ci };
